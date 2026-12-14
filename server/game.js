@@ -1,0 +1,368 @@
+import { WORLD, BIOMES, POWERS, DIFFICULTIES, radiusFromMass } from '../shared/constants.js';
+import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssenceBiome } from './map.js';
+import * as P from './powers.js';
+import { BotManager } from './bots.js';
+
+const FOOD_TARGET = 900;
+const ESSENCE_TARGET = 55;
+const TICK_MS = 33;
+const SNAP_MS = 50;
+const MASS_CAP = 25000;
+const EAT_RATIO = 1.25;
+
+let nextId = 1;
+const uid = () => nextId++;
+
+export class Game {
+  constructor() {
+    this.players = new Map();
+    this.food = new Map();
+    this.essences = new Map();
+    this.pendingChoices = new Map();
+    this.events = [];
+    this.time = 0;
+    this.botManager = new BotManager(this);
+    for (let i = 0; i < FOOD_TARGET; i++) this.spawnFood();
+    for (let i = 0; i < ESSENCE_TARGET; i++) this.spawnEssence();
+  }
+
+  pushEvent(e) {
+    this.events.push(e);
+  }
+
+  spawnFood() {
+    const b = biomeByArea();
+    const id = uid();
+    this.food.set(id, {
+      id, x: 0, y: 0, r: 4 + Math.random() * 3.5,
+      color: b.foodColor, value: b.foodValue, biome: b.id,
+      phase: Math.random() * Math.PI * 2,
+    });
+    const p = randomPointInBiome(b);
+    Object.assign(this.food.get(id), p);
+  }
+
+  spawnEssence() {
+    const inCore = Math.random() < 0.35;
+    let biome, powerId, potency;
+    if (inCore) {
+      biome = BIOMES[0];
+      const pool = Object.keys(POWERS);
+      powerId = pool[Math.floor(Math.random() * pool.length)];
+      potency = 3;
+    } else {
+      biome = randomEssenceBiome();
+      powerId = biome.essence;
+      potency = 1;
+    }
+    const id = uid();
+    const p = randomPointInBiome(biome);
+    this.essences.set(id, {
+      id, ...p, power: powerId, potency, biome: biome.id,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  addPlayer(name, difficulty, isBot = false) {
+    const spawn = randomSpawnPoint();
+    const p = {
+      id: uid(), name: (name || 'Organisme').slice(0, 16), isBot,
+      x: spawn.x, y: spawn.y, vx: 0, vy: 0,
+      mass: 60, hue: Math.floor(Math.random() * 360),
+      aim: { x: spawn.x, y: spawn.y },
+      dashRequested: false, dashCd: 0,
+      shieldCd: 0, poison: 0, alive: true, respawnAt: 0,
+      powers: {}, seed: Math.random() * 100,
+      eyeAngle: 0, peakMass: 60, joinedAt: this.time, kills: 0,
+    };
+    P.ensurePowerState(p);
+    this.players.set(p.id, p);
+    if (isBot) this.botManager.register(p);
+    return p;
+  }
+
+  removePlayer(id) {
+    this.players.delete(id);
+    this.pendingChoices.delete(id);
+    this.botManager.unregister(id);
+  }
+
+  offerChoice(p, powerId, options) {
+    this.pendingChoices.set(p.id, {
+      power: powerId,
+      options: options.map((m) => ({ id: m.id, name: m.name, desc: m.desc })),
+      expires: this.time + 8,
+    });
+  }
+
+  choose(p, powerId, modId) {
+    const pending = this.pendingChoices.get(p.id);
+    if (!pending || pending.power !== powerId) return;
+    const pw = p.powers[powerId];
+    const def = POWERS[powerId];
+    const mod = def.modifiers.find((m) => m.id === modId);
+    if (mod && pw && !pw.mods.includes(mod.id)) pw.mods.push(mod.id);
+    this.pendingChoices.delete(p.id);
+    this.pushEvent({ type: 'mod', id: p.id, power: powerId, mod: modId, x: p.x, y: p.y });
+  }
+
+  respawn(p) {
+    const spawn = randomSpawnPoint();
+    p.x = spawn.x; p.y = spawn.y; p.vx = 0; p.vy = 0;
+    p.mass = 60; p.alive = true; p.poison = 0; p.dashCd = 0; p.shieldCd = 0;
+    p.peakMass = 60; p.joinedAt = this.time; p.kills = 0;
+    for (const id of Object.keys(POWERS)) {
+      p.powers[id] = { count: 0, tier: 0, mods: [] };
+    }
+    this.pendingChoices.delete(p.id);
+  }
+
+  baseSpeed(p) {
+    const r = radiusFromMass(p.mass);
+    return 300 * Math.pow(18 / r, 0.18);
+  }
+
+  tick(dt) {
+    this.time += dt;
+    const organisms = [...this.players.values()].filter((p) => p.alive);
+
+    for (const p of organisms) {
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      p.shieldCd = Math.max(0, p.shieldCd - dt);
+      const r = radiusFromMass(p.mass);
+      const speed = this.baseSpeed(p) * P.speedMult(p);
+
+      let dx = p.aim.x - p.x, dy = p.aim.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 4) {
+        dx /= d; dy /= d;
+        const desiredVx = dx * speed, desiredVy = dy * speed;
+        const k = 1 - Math.exp(-6 * dt);
+        p.vx += (desiredVx - p.vx) * k;
+        p.vy += (desiredVy - p.vy) * k;
+      } else {
+        const k = 1 - Math.exp(-6 * dt);
+        p.vx -= p.vx * k; p.vy -= p.vy * k;
+      }
+
+      if (p.dashRequested && p.dashCd <= 0 && P.hasMod(p, 'vitesse', 'dash') && d > 20) {
+        const dl = Math.max(1, d);
+        p.vx += (dx / dl) * 950;
+        p.vy += (dy / dl) * 950;
+        p.dashCd = 2;
+        this.pushEvent({ type: 'dash', id: p.id, x: p.x, y: p.y });
+      }
+      p.dashRequested = false;
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      const dist = Math.hypot(p.x, p.y);
+      const maxDist = WORLD.radius - r * 0.5;
+      if (dist > maxDist) {
+        const s = maxDist / dist;
+        p.x *= s; p.y *= s;
+        p.vx *= 0.4; p.vy *= 0.4;
+      }
+
+      p.eyeAngle = d > 4 ? Math.atan2(dy, dx) : p.eyeAngle;
+
+      p.mass -= p.mass * 0.004 * dt;
+      p.mass = Math.max(50, Math.min(MASS_CAP, p.mass));
+      p.mass += P.regenPerSec(p) * dt;
+      if (p.poison > 0) {
+        p.mass -= p.poison * 6 * dt;
+        p.poison = Math.max(0, p.poison - 0.12 * dt);
+        p.mass = Math.max(50, p.mass);
+        if (p.mass <= 52 && p.poison > 0) p.poison = 0;
+      }
+      p.peakMass = Math.max(p.peakMass, p.mass);
+    }
+
+    this.eatFood(organisms);
+    this.eatEssences(organisms);
+    this.resolveOrganisms(organisms);
+    this.botManager.update(dt);
+
+    while (this.food.size < FOOD_TARGET && Math.random() < 0.35) this.spawnFood();
+    while (this.essences.size < ESSENCE_TARGET && Math.random() < 0.2) this.spawnEssence();
+
+    for (const [pid, pending] of this.pendingChoices) {
+      if (this.time > pending.expires) {
+        const p = this.players.get(pid);
+        const def = POWERS[pending.power];
+        const mod = pending.options[Math.floor(Math.random() * pending.options.length)];
+        if (p) this.choose(p, pending.power, mod.id);
+        else this.pendingChoices.delete(pid);
+      }
+    }
+
+    this.botManager.maintain();
+  }
+
+  eatFood(organisms) {
+    for (const p of organisms) {
+      const r = radiusFromMass(p.mass);
+      for (const f of this.food.values()) {
+        const dx = f.x - p.x, dy = f.y - p.y;
+        if (dx * dx + dy * dy < (r + f.r) * (r + f.r)) {
+          this.food.delete(f.id);
+          p.mass = Math.min(MASS_CAP, p.mass + f.value);
+          this.pushEvent({ type: 'eat', id: p.id, x: f.x, y: f.y, color: f.color });
+        }
+      }
+    }
+  }
+
+  eatEssences(organisms) {
+    for (const p of organisms) {
+      const r = radiusFromMass(p.mass);
+      for (const e of this.essences.values()) {
+        const dx = e.x - p.x, dy = e.y - p.y;
+        if (dx * dx + dy * dy < (r + 14) * (r + 14)) {
+          this.essences.delete(e.id);
+          P.addProgress(p, e.power, e.potency, this, p);
+          this.pushEvent({
+            type: 'essence', id: p.id, power: e.power, potency: e.potency,
+            x: e.x, y: e.y, tier: p.powers[e.power].tier,
+          });
+        }
+      }
+    }
+  }
+
+  tryEat(killer, victim) {
+    if (P.hasMod(victim, 'regen', 'carapace') && victim.shieldCd <= 0) {
+      victim.mass = Math.max(50, victim.mass * 0.35);
+      victim.shieldCd = 20;
+      const a = Math.atan2(victim.y - killer.y, victim.x - killer.x);
+      killer.vx += Math.cos(a) * 500; killer.vy += Math.sin(a) * 500;
+      this.pushEvent({ type: 'shield', id: victim.id, x: victim.x, y: victim.y });
+      return;
+    }
+    let gain = victim.mass * 0.55;
+    if (P.hasMod(killer, 'camouflage', 'predateur') && P.camoAlpha(killer) < 0.5) gain *= 1.4;
+    const refl = P.reflect(victim);
+    if (refl > 0) {
+      killer.mass = Math.max(50, killer.mass - gain * refl);
+      this.pushEvent({ type: 'spikes', id: victim.id, x: victim.x, y: victim.y, hue: victim.hue });
+    }
+    if (P.hasMod(victim, 'epines', 'venin')) {
+      killer.poison += 2 + P.tierOf(victim, 'epines');
+      this.pushEvent({ type: 'venom', id: killer.id, x: victim.x, y: victim.y });
+    }
+    killer.mass = Math.min(MASS_CAP, killer.mass + Math.max(40, gain));
+    killer.kills += 1;
+    victim.alive = false;
+    victim.survivedAt = this.time;
+    victim.respawnAt = this.time + (victim.isBot ? 3 + Math.random() * 3 : 0);
+    this.pushEvent({
+      type: 'kill', killerId: killer.id, victimId: victim.id,
+      killerName: killer.name, x: victim.x, y: victim.y,
+      hue: victim.hue, size: radiusFromMass(victim.mass),
+      mass: Math.round(victim.mass),
+    });
+  }
+
+  resolveOrganisms(organisms) {
+    for (let i = 0; i < organisms.length; i++) {
+      for (let j = i + 1; j < organisms.length; j++) {
+        const a = organisms[i], b = organisms[j];
+        const ra = radiusFromMass(a.mass), rb = radiusFromMass(b.mass);
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minD = ra + rb;
+        if (dist >= minD) continue;
+
+        if (a.mass > b.mass * EAT_RATIO) {
+          if (dist < ra + rb * 0.5) this.tryEat(a, b);
+        } else if (b.mass > a.mass * EAT_RATIO) {
+          if (dist < rb + ra * 0.5) this.tryEat(b, a);
+        } else {
+          const overlap = (minD - dist) / 2;
+          const nx = dx / dist, ny = dy / dist;
+          a.x -= nx * overlap * 0.6; a.y -= ny * overlap * 0.6;
+          b.x += nx * overlap * 0.6; b.y += ny * overlap * 0.6;
+          const push = 140 * 0.5;
+          a.vx -= nx * push; a.vy -= ny * push;
+          b.vx += nx * push; b.vy += ny * push;
+        }
+      }
+    }
+  }
+
+  leaderboard() {
+    const list = [...this.players.values()]
+      .filter((p) => p.alive)
+      .map((p) => ({ id: p.id, name: p.name, mass: Math.round(p.mass), tierSum: P.tierSum(p), isBot: p.isBot }))
+      .sort((a, b) => b.mass - a.mass)
+      .slice(0, 8);
+    return list;
+  }
+
+  visibleList(me) {
+    const list = [];
+    for (const p of this.players.values()) {
+      if (!p.alive) continue;
+      const isMe = p.id === me.id;
+      const alpha = isMe ? 1 : P.camoAlpha(p);
+      if (!isMe) {
+        const d = Math.hypot(p.x - me.x, p.y - me.y);
+        if (alpha < 0.3 && d > 520) continue;
+      }
+      const orbs = [];
+      for (const powerId of Object.keys(POWERS)) {
+        const pw = p.powers[powerId];
+        if (pw && pw.tier > 0) orbs.push({ id: powerId, tier: pw.tier });
+      }
+      list.push({
+        id: p.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+        vx: Math.round(p.vx), vy: Math.round(p.vy),
+        r: Math.round(radiusFromMass(p.mass) * 10) / 10,
+        hue: p.hue, name: p.name, mass: Math.round(p.mass),
+        eye: Math.round(p.eyeAngle * 100) / 100,
+        camo: Math.round(alpha * 100) / 100,
+        orbs, poison: p.poison > 0, seed: p.seed, isBot: p.isBot,
+      });
+    }
+    return list;
+  }
+
+  snapshotFor(me, client) {
+    const inRange = (e, range) => {
+      const dx = e.x - me.x, dy = e.y - me.y;
+      return dx * dx + dy * dy < range * range;
+    };
+    const VIEW = 1800;
+    const food = [];
+    for (const f of this.food.values()) {
+      if (inRange(f, VIEW)) food.push({ id: f.id, x: Math.round(f.x), y: Math.round(f.y), r: f.r, color: f.color });
+    }
+    const essences = [];
+    for (const e of this.essences.values()) {
+      if (inRange(e, VIEW + 400)) essences.push({ id: e.id, x: Math.round(e.x), y: Math.round(e.y), power: e.power, potency: e.potency });
+    }
+    const pending = this.pendingChoices.get(me.id) || null;
+    return {
+      t: this.time,
+      you: {
+        id: me.id, x: me.x, y: me.y, vx: me.vx, vy: me.vy,
+        r: Math.round(radiusFromMass(me.mass) * 10) / 10,
+        mass: Math.round(me.mass), hue: me.hue, alive: me.alive,
+        dashCd: me.dashCd, shieldCd: me.shieldCd, poison: me.poison > 0,
+        kills: me.kills, peak: Math.round(me.peakMass),
+        survived: Math.round(me.alive ? this.time - me.joinedAt : me.survivedAt - me.joinedAt || 0),
+        orbs: Object.keys(POWERS).map((id) => ({ id, ...me.powers[id] })),
+        seed: me.seed,
+      },
+      players: this.visibleList(me),
+      food, essences,
+      events: client.unsentEvents.splice(0, client.unsentEvents.length),
+      leaderboard: this.leaderboard(),
+      pending,
+      counts: { players: [...this.players.values()].filter((p) => p.alive).length },
+    };
+  }
+}
+
+export { TICK_MS, SNAP_MS, DIFFICULTIES, FOOD_TARGET };

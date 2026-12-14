@@ -1,0 +1,475 @@
+import { WORLD, BIOMES, POWERS, TIERS, radiusFromMass } from '../../shared/constants.js';
+import { mulberry32 } from './effects.js';
+
+let decor = null;
+
+function buildDecor() {
+  decor = [];
+  const rand = mulberry32(1337);
+  for (const b of BIOMES) {
+    const area = (b.outer - b.inner) * WORLD.radius;
+    const count = b.id === 'noyau' ? 26 : Math.floor(area / 26);
+    for (let i = 0; i < count; i++) {
+      const rIn = b.inner * WORLD.radius + 60;
+      const rOut = b.outer * WORLD.radius - 60;
+      const r = Math.sqrt(rIn * rIn + rand() * (rOut * rOut - rIn * rIn));
+      const a = rand() * Math.PI * 2;
+      decor.push({
+        type: b.id, x: Math.cos(a) * r, y: Math.sin(a) * r,
+        s: 20 + rand() * 70, seed: rand() * 100, biome: b,
+      });
+    }
+  }
+}
+
+function drawBackground(ctx, cam, zoom, t) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  ctx.fillStyle = '#04050b';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.translate(w / 2 + cam.shakeX, h / 2 + cam.shakeY);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-cam.x, -cam.y);
+
+  ctx.beginPath();
+  ctx.arc(0, 0, WORLD.radius, 0, Math.PI * 2);
+  ctx.fillStyle = '#080a14';
+  ctx.fill();
+
+  for (let i = BIOMES.length - 1; i >= 0; i--) {
+    const b = BIOMES[i];
+    const rIn = b.inner * WORLD.radius;
+    const rOut = b.outer * WORLD.radius;
+    ctx.beginPath();
+    if (b.inner === 0) {
+      ctx.arc(0, 0, rOut, 0, Math.PI * 2);
+    } else {
+      ctx.arc(0, 0, rOut, 0, Math.PI * 2);
+      ctx.arc(0, 0, rIn, 0, Math.PI * 2, true);
+    }
+    ctx.fillStyle = b.bg + 'cc';
+    ctx.fill();
+
+    if (b.inner > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, rIn, 0, Math.PI * 2);
+      ctx.strokeStyle = b.accent + '55';
+      ctx.lineWidth = 3 / zoom;
+      ctx.stroke();
+    }
+  }
+
+  const gridStep = 300;
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 1 / zoom;
+  const viewL = cam.x - w / 2 / zoom, viewR = cam.x + w / 2 / zoom;
+  const viewT = cam.y - h / 2 / zoom, viewB = cam.y + h / 2 / zoom;
+  ctx.beginPath();
+  for (let x = Math.floor(viewL / gridStep) * gridStep; x < viewR; x += gridStep) {
+    ctx.moveTo(x, Math.max(viewT, -WORLD.radius));
+    ctx.lineTo(x, Math.min(viewB, WORLD.radius));
+  }
+  for (let y = Math.floor(viewT / gridStep) * gridStep; y < viewB; y += gridStep) {
+    ctx.moveTo(Math.max(viewL, -WORLD.radius), y);
+    ctx.lineTo(Math.min(viewR, WORLD.radius), y);
+  }
+  ctx.stroke();
+
+  if (!decor) buildDecor();
+  for (const d of decor) {
+    if (d.x < viewL - 150 || d.x > viewR + 150 || d.y < viewT - 150 || d.y > viewB + 150) continue;
+    drawDecor(ctx, d, t, zoom);
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, 0, WORLD.radius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(140,160,255,0.5)';
+  ctx.lineWidth = 8 / zoom;
+  ctx.shadowColor = 'rgba(120,140,255,0.8)';
+  ctx.shadowBlur = 30;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+}
+
+function drawDecor(ctx, d, t, zoom) {
+  const b = d.biome;
+  if (d.type === 'recif') {
+    ctx.fillStyle = b.accent + '2e';
+    for (let i = 0; i < 3; i++) {
+      const a = d.seed + i * 2.1;
+      ctx.beginPath();
+      ctx.arc(d.x + Math.cos(a) * d.s * 0.4, d.y + Math.sin(a) * d.s * 0.4, d.s * (0.5 + 0.2 * i), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (d.type === 'fosse') {
+    const pulse = 0.6 + 0.4 * Math.sin(t * 1.5 + d.seed * 3);
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.s * 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,122,69,${0.1 * pulse})`;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.s * 0.3 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,180,90,${0.2 * pulse})`;
+    ctx.fill();
+  } else if (d.type === 'glacier') {
+    ctx.strokeStyle = 'rgba(160,220,255,0.14)';
+    ctx.lineWidth = 2.5 / zoom;
+    ctx.beginPath();
+    const seg = 4;
+    let px = d.x, py = d.y;
+    ctx.moveTo(px, py);
+    for (let i = 0; i < seg; i++) {
+      px += Math.cos(d.seed + i * 1.7) * d.s * 0.6;
+      py += Math.sin(d.seed * 2 + i * 2.3) * d.s * 0.6;
+      ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else if (d.type === 'noyau') {
+    const a = t * 0.4 + d.seed * 6;
+    const rr = d.s + Math.sin(t + d.seed * 5) * 14;
+    ctx.beginPath();
+    ctx.arc(d.x + Math.cos(a) * 20, d.y + Math.sin(a) * 20, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,120,230,0.5)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,92,225,0.35)';
+    ctx.fill();
+  } else if (d.type === 'bordure') {
+    ctx.fillStyle = 'rgba(143,227,107,0.09)';
+    ctx.beginPath();
+    ctx.ellipse(d.x, d.y, d.s * 0.8, d.s * 0.35, d.seed, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+export function drawOrganism(ctx, e, t, zoom, isMe) {
+  const r = e.r;
+  const camo = e.camo !== undefined ? e.camo : 1;
+  if (camo < 0.12) return;
+
+  ctx.save();
+  ctx.translate(e.x, e.y);
+
+  const sp = Math.hypot(e.vx || 0, e.vy || 0);
+  const dir = Math.atan2(e.vy || 0, e.vx || 1);
+  const stretch = Math.min(0.16, sp / 2400);
+  ctx.rotate(dir);
+  ctx.scale(1 + stretch, 1 - stretch * 0.8);
+  ctx.rotate(-dir);
+
+  const hue = e.hue;
+  const wobble = (a) =>
+    0.055 * Math.sin(3 * a + e.seed * 7 + t * 2.2) +
+    0.032 * Math.sin(7 * a - e.seed * 3 - t * 3.4);
+
+  ctx.globalAlpha = camo;
+
+  ctx.beginPath();
+  const N = 44;
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const rr = r * (1 + wobble(a));
+    const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+
+  const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 1.05);
+  g.addColorStop(0, `hsla(${hue},90%,74%,0.95)`);
+  g.addColorStop(0.65, `hsla(${hue},80%,56%,0.6)`);
+  g.addColorStop(1, `hsla(${hue},85%,46%,0.4)`);
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  ctx.shadowColor = `hsl(${hue},90%,60%)`;
+  ctx.shadowBlur = r * 0.45;
+  ctx.strokeStyle = `hsla(${hue},95%,72%,0.95)`;
+  ctx.lineWidth = Math.max(1.5, r * 0.055);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  const ciliaN = Math.min(44, Math.floor(r / 2.5) + 12);
+  ctx.strokeStyle = `hsla(${hue},90%,70%,0.55)`;
+  ctx.lineWidth = Math.max(1, r * 0.03);
+  ctx.beginPath();
+  for (let i = 0; i < ciliaN; i++) {
+    const a = (i / ciliaN) * Math.PI * 2;
+    const base = r * (1 + wobble(a));
+    const wig = Math.sin(a * 5 - t * 6 + e.seed) * r * 0.09;
+    const len = r * 0.13 + 2;
+    ctx.moveTo(Math.cos(a) * base, Math.sin(a) * base);
+    ctx.lineTo(Math.cos(a) * (base + len) + Math.cos(a + 1.57) * wig, Math.sin(a) * (base + len) + Math.sin(a + 1.57) * wig);
+  }
+  ctx.stroke();
+
+  const f = 3 + sp / 70;
+  const pulse = 1 + 0.12 * Math.sin(t * f + e.seed);
+  const nr = r * 0.36 * pulse;
+  const ng = ctx.createRadialGradient(0, 0, nr * 0.1, 0, 0, nr);
+  ng.addColorStop(0, `hsla(${hue},95%,88%,0.98)`);
+  ng.addColorStop(0.6, `hsla(${hue},90%,62%,0.85)`);
+  ng.addColorStop(1, `hsla(${hue},85%,50%,0.1)`);
+  ctx.beginPath();
+  ctx.arc(0, 0, nr, 0, Math.PI * 2);
+  ctx.fillStyle = ng;
+  ctx.fill();
+
+  const ea = e.eye || 0;
+  const ex = Math.cos(ea) * r * 0.34, ey = Math.sin(ea) * r * 0.34;
+  const er = r * 0.19;
+  const blink = Math.abs(Math.sin(t * 0.7 + e.seed * 9)) > 0.985 ? 0.12 : 1;
+  ctx.save();
+  ctx.translate(ex, ey);
+  ctx.scale(1, blink);
+  ctx.beginPath();
+  ctx.arc(0, 0, er, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(Math.cos(ea) * er * 0.35, Math.sin(ea) * er * 0.35, er * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = '#0a0d18';
+  ctx.fill();
+  ctx.restore();
+
+  if (e.poison) {
+    for (let i = 0; i < 3; i++) {
+      const a = t * 2.4 + i * 2.1 + e.seed;
+      const pr = r * (0.75 + 0.2 * Math.sin(t * 3 + i));
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * pr, Math.sin(a) * pr, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(120,255,120,0.75)';
+      ctx.fill();
+    }
+  }
+
+  ctx.globalAlpha = 1;
+
+  const orbs = e.orbs || [];
+  orbs.forEach((orb, idx) => {
+    const def = POWERS[orb.id];
+    if (!def) return;
+    const oa = t * 0.9 + idx * (Math.PI * 2 / Math.max(1, orbs.length)) + e.seed;
+    const orbR = r * 1.35 + 9 + orb.tier * 2.5;
+    const size = 3.5 + orb.tier * 1.4;
+    const ox = Math.cos(oa) * orbR, oy = Math.sin(oa) * orbR;
+    ctx.shadowColor = def.color;
+    ctx.shadowBlur = size * 2.4;
+    ctx.beginPath();
+    ctx.arc(ox, oy, size, 0, Math.PI * 2);
+    ctx.fillStyle = def.color;
+    ctx.globalAlpha = Math.max(0.5, camo);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    if (orb.tier >= 2) {
+      ctx.beginPath();
+      ctx.arc(ox, oy, size + 3.5, 0, Math.PI * 2 * (orb.tier / 5));
+      ctx.strokeStyle = def.color;
+      ctx.globalAlpha = 0.6 * camo;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  });
+
+  const fs = Math.max(11, 13 / zoom);
+  ctx.font = `600 ${fs}px 'Segoe UI', sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = 4;
+  ctx.fillText(e.name, 0, r + 14 + fs * 0.4 + 14 / zoom);
+  ctx.fillStyle = 'rgba(200,210,240,0.65)';
+  ctx.font = `${fs * 0.82}px 'Segoe UI', sans-serif`;
+  ctx.fillText(Math.round(e.mass), 0, r + 14 + fs * 0.4 + 14 / zoom + fs);
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+
+  if (isMe) {
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, r + 26 / zoom, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 2 / zoom;
+    ctx.stroke();
+  }
+}
+
+export function drawWorld(ctx, state, cam, effects, t) {
+  const zoom = cam.zoom;
+  drawBackground(ctx, cam, zoom, t);
+
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  ctx.save();
+  ctx.translate(w / 2 + cam.shakeX, h / 2 + cam.shakeY);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-cam.x, -cam.y);
+
+  for (const f of state.food.values()) {
+    const bob = Math.sin(t * 2 + f.id % 10) * 2;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y + bob, f.r, 0, Math.PI * 2);
+    ctx.fillStyle = f.color;
+    ctx.shadowColor = f.color;
+    ctx.shadowBlur = 6;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  for (const e of state.essences.values()) {
+    const def = POWERS[e.power];
+    if (!def) continue;
+    const bob = Math.sin(t * 2.2 + e.id % 7) * 4;
+    const pulse = 1 + 0.15 * Math.sin(t * 3.5 + e.id);
+    const s = 11 * pulse * (e.potency > 1 ? 1.3 : 1);
+    ctx.save();
+    ctx.translate(e.x, e.y + bob);
+    ctx.shadowColor = def.color;
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(0, 0, s, 0, Math.PI * 2);
+    ctx.fillStyle = def.color;
+    ctx.globalAlpha = 0.9;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, s + 7, t * 1.4, t * 1.4 + Math.PI * 1.3);
+    ctx.strokeStyle = def.color;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.65;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.font = `${s}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(def.glyph, 0, 1);
+    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+  }
+
+  const list = [...state.players.values()].sort((a, b) => a.r - b.r);
+  for (const p of list) {
+    drawOrganism(ctx, p, t, zoom, p.id === state.youId);
+  }
+
+  drawEffects(ctx, effects, zoom, t);
+  ctx.restore();
+
+  if (effects.flash > 0.01) {
+    ctx.fillStyle = effects.flashColor;
+    ctx.globalAlpha = effects.flash;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawEffects(ctx, effects, zoom, t) {
+  for (const p of effects.particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+
+  for (const f of effects.fragments) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.rot);
+    ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+    ctx.beginPath();
+    ctx.arc(0, 0, f.r, 0, Math.PI * 1.2);
+    ctx.strokeStyle = `hsl(${f.hue},85%,62%)`;
+    ctx.lineWidth = f.r * 0.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  for (const r of effects.rings) {
+    ctx.globalAlpha = Math.max(0, r.life / r.maxLife);
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = r.width / zoom;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  for (const s of effects.spirals) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = s.color;
+    ctx.shadowColor = s.color;
+    ctx.shadowBlur = 16;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  const fs = Math.max(12, 15 / zoom);
+  ctx.textAlign = 'center';
+  for (const tx of effects.texts) {
+    const k = tx.life / tx.maxLife;
+    ctx.globalAlpha = Math.min(1, k * 2);
+    ctx.font = `700 ${tx.size * (fs / 15)}px 'Segoe UI', sans-serif`;
+    ctx.fillStyle = tx.color;
+    ctx.shadowColor = 'rgba(0,0,0,0.7)';
+    ctx.shadowBlur = 5;
+    ctx.fillText(tx.str, tx.x, tx.y);
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function drawMinimap(ctx, state) {
+  const size = ctx.canvas.width;
+  const c = size / 2;
+  const scale = (size / 2 - 6) / WORLD.radius;
+  ctx.clearRect(0, 0, size, size);
+
+  ctx.beginPath();
+  ctx.arc(c, c, WORLD.radius * scale, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(8,10,20,0.85)';
+  ctx.fill();
+
+  for (let i = BIOMES.length - 1; i >= 0; i--) {
+    const b = BIOMES[i];
+    ctx.beginPath();
+    if (b.inner === 0) {
+      ctx.arc(c, c, b.outer * WORLD.radius * scale, 0, Math.PI * 2);
+    } else {
+      ctx.arc(c, c, b.outer * WORLD.radius * scale, 0, Math.PI * 2);
+      ctx.arc(c, c, b.inner * WORLD.radius * scale, 0, Math.PI * 2, true);
+    }
+    ctx.fillStyle = b.bg + 'aa';
+    ctx.fill();
+    ctx.strokeStyle = b.accent + '44';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.arc(c, c, WORLD.radius * scale, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(140,160,255,0.6)';
+  ctx.stroke();
+
+  const you = state.you;
+  if (you && you.alive !== false) {
+    ctx.beginPath();
+    ctx.arc(c + you.x * scale, c + you.y * scale, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#4de3ff';
+    ctx.shadowBlur = 8;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
