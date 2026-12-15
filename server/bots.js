@@ -1,4 +1,4 @@
-import { POWERS, DIFFICULTIES, WORLD, BIOMES, BIOME_MASS_CAP, radiusFromMass, tierFromCount } from '../shared/constants.js';
+import { POWERS, DIFFICULTIES, WORLD, BIOMES, BIOME_GATES, BIOME_MASS_CAP, radiusFromMass, tierFromCount } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome } from './map.js';
 import * as P from './powers.js';
 
@@ -19,11 +19,36 @@ function deeperBiome(x, y) {
   return BIOMES[Math.max(0, idx - 1)];
 }
 
+function minReachableRadius(mass) {
+  if (mass < (BIOME_GATES.recif || 0)) return BIOMES[3].outer * WORLD.radius + 40;
+  if (mass < BIOME_GATES.fosse) return BIOMES[2].outer * WORLD.radius + 40;
+  if (mass < BIOME_GATES.glacier) return BIOMES[1].outer * WORLD.radius + 40;
+  if (mass < BIOME_GATES.noyau) return BIOMES[0].outer * WORLD.radius + 40;
+  return 0;
+}
+
+function accessibleHome(bot) {
+  const home = bot.ai.homeBiome;
+  if (bot.mass >= (BIOME_GATES[home.id] || 0)) return home;
+  return biomeAt(bot.x, bot.y);
+}
+
+function clampGoal(bot, goal) {
+  const minR = minReachableRadius(bot.mass);
+  const d = Math.hypot(goal.x, goal.y);
+  if (d < minR) {
+    const s = d > 1 ? minR / d : 1;
+    goal.x *= s;
+    goal.y *= s;
+  }
+  return goal;
+}
+
 export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 48;
+    this.desired = 43;
     this.trickleTimer = 0;
   }
 
@@ -111,7 +136,7 @@ export class BotManager {
         const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);
         const cap = massCapAt(bot.x, bot.y);
         if (bot.mass > cap * 1.25 && Math.random() < 0.5) {
-          bot.ai.goal = randomPointInBiome(deeperBiome(bot.x, bot.y));
+          bot.ai.goal = clampGoal(bot, randomPointInBiome(deeperBiome(bot.x, bot.y)));
           bot.ai.state = 'farm';
           bot.ai.coreUntil = 0;
         } else if (bot.mass < Math.min(targetMass, cap) * 0.6 && Math.random() < 0.5) {
@@ -129,6 +154,8 @@ export class BotManager {
       if (ai.state === 'hunt' && ai.targetId) {
         const prey = game.players.get(ai.targetId);
         if (!prey || !prey.alive || bot.mass < prey.mass * 1.15) {
+          ai.state = 'farm'; ai.targetId = null;
+        } else if (Math.hypot(prey.x, prey.y) < minReachableRadius(bot.mass)) {
           ai.state = 'farm'; ai.targetId = null;
         } else {
           const d = Math.hypot(prey.x - bot.x, prey.y - bot.y);
@@ -194,6 +221,7 @@ export class BotManager {
       const fleeDist = 500;
       ai.goal.x = bot.x + Math.cos(a) * fleeDist;
       ai.goal.y = bot.y + Math.sin(a) * fleeDist;
+      clampGoal(bot, ai.goal);
       const dist = Math.hypot(ai.goal.x, ai.goal.y);
       if (dist > WORLD.radius - 120) {
         ai.goal.x *= (WORLD.radius - 200) / dist;
@@ -216,15 +244,16 @@ export class BotManager {
     const ai = bot.ai;
     const game = this.game;
     const inCore = Math.hypot(bot.x, bot.y) < BIOMES[0].outer * WORLD.radius + 120;
+    const home = accessibleHome(bot);
 
     if (ai.coreUntil && game.time > ai.coreUntil) {
       ai.coreUntil = 0;
-      ai.goal = randomPointInBiome(ai.homeBiome);
+      ai.goal = clampGoal(bot, randomPointInBiome(home));
       ai.state = 'farm';
       return;
     }
 
-    if (P.tierSum(bot) > 14 && !inCore && !ai.coreUntil && Math.random() < 0.10) {
+    if (P.tierSum(bot) > 14 && bot.mass >= BIOME_GATES.noyau && !inCore && !ai.coreUntil && Math.random() < 0.10) {
       ai.goal = randomPointInBiome(BIOMES[0]);
       ai.coreUntil = game.time + 5;
       ai.state = 'core';
@@ -232,7 +261,7 @@ export class BotManager {
     }
 
     if (inCore && !ai.coreUntil) {
-      ai.goal = randomPointInBiome(ai.homeBiome);
+      ai.goal = clampGoal(bot, randomPointInBiome(home));
       ai.state = 'farm';
       return;
     }
@@ -241,7 +270,7 @@ export class BotManager {
       let best = null, bestD = 2400;
       for (const e of game.essences.values()) {
         const b = biomeAt(e.x, e.y);
-        if (b.id !== ai.homeBiome.id) continue;
+        if (b.id !== home.id) continue;
         const d = Math.hypot(e.x - bot.x, e.y - bot.y);
         if (d < bestD) { best = e; bestD = d; }
       }
@@ -249,7 +278,7 @@ export class BotManager {
         ai.goal = { x: best.x, y: best.y };
         return;
       }
-      ai.goal = randomPointInBiome(ai.homeBiome);
+      ai.goal = clampGoal(bot, randomPointInBiome(home));
       return;
     }
 
@@ -260,7 +289,7 @@ export class BotManager {
       if (d * preferred < bestD) { bestEssence = e; bestD = d * preferred; }
     }
     if (bestEssence && Math.random() < 0.75) {
-      ai.goal = { x: bestEssence.x, y: bestEssence.y };
+      ai.goal = clampGoal(bot, { x: bestEssence.x, y: bestEssence.y });
       return;
     }
     let bestFood = null, bestFD = 700;
@@ -269,10 +298,10 @@ export class BotManager {
       if (d < bestFD) { bestFood = f; bestFD = d; }
     }
     if (bestFood) {
-      ai.goal = { x: bestFood.x, y: bestFood.y };
+      ai.goal = clampGoal(bot, { x: bestFood.x, y: bestFood.y });
     } else {
       const p = randomPointInBiome(biomeAt(bot.x, bot.y));
-      ai.goal = p;
+      ai.goal = clampGoal(bot, p);
     }
     ai.state = 'farm';
   }
