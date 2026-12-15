@@ -44,18 +44,9 @@ export class Game {
   }
 
   spawnEssence() {
-    const inCore = Math.random() < 0.35;
-    let biome, powerId, potency;
-    if (inCore) {
-      biome = BIOMES[0];
-      const pool = Object.keys(POWERS);
-      powerId = pool[Math.floor(Math.random() * pool.length)];
-      potency = 3;
-    } else {
-      biome = randomEssenceBiome();
-      powerId = biome.essence;
-      potency = 1;
-    }
+    const biome = randomEssenceBiome();
+    const powerId = biome.essence;
+    const potency = (BIOME_GATES[biome.id] || 0) >= 700 ? 2 : 1;
     const id = uid();
     const p = randomPointInBiome(biome);
     this.essences.set(id, {
@@ -121,24 +112,23 @@ export class Game {
     this.pendingChoices.delete(p.id);
   }
 
-  blockedBiome(p, dist) {
-    for (let i = BIOMES.length - 1; i >= 0; i--) {
+  maxReachable(mass) {
+    let maxR = WORLD.radius - 60;
+    for (let i = BIOMES.length - 1; i >= 1; i--) {
       const b = BIOMES[i];
-      if (dist >= b.inner * WORLD.radius && dist < b.outer * WORLD.radius) return b.id;
+      const gate = BIOME_GATES[b.id] || 0;
+      if (mass < gate) maxR = Math.min(maxR, b.inner * WORLD.radius - 25);
     }
-    return null;
+    return Math.max(200, maxR);
   }
 
-  gateRadius(p, dist) {
-    for (let i = BIOMES.length - 1; i >= 0; i--) {
-      const b = BIOMES[i];
-      if (dist >= b.inner * WORLD.radius && dist < b.outer * WORLD.radius) {
-        const gate = BIOME_GATES[b.id] || 0;
-        if (p.mass >= gate) return 0;
-        return Math.min(WORLD.radius - 60, b.outer * WORLD.radius + 25);
-      }
+  nextGate(mass) {
+    let best = Infinity;
+    for (const b of BIOMES) {
+      const gate = BIOME_GATES[b.id] || 0;
+      if (mass < gate && gate < best) best = gate;
     }
-    return 0;
+    return best === Infinity ? 0 : best;
   }
 
   baseSpeed(p) {
@@ -176,18 +166,17 @@ export class Game {
       p.y += p.vy * dt;
 
       const dist = Math.hypot(p.x, p.y);
-      const gate = this.gateRadius(p, dist);
-      if (gate > 0 && dist < gate) {
-        const s = gate / dist;
+      const maxReach = this.maxReachable(p.mass);
+      if (dist > maxReach) {
+        const s = maxReach / dist;
         p.x *= s; p.y *= s;
         p.vx *= 0.3; p.vy *= 0.3;
-        if (p.isBot && p.ai) p.ai.decideTimer = 0;
         if (!p.gateMsgAt || this.time - p.gateMsgAt > 1.5) {
           p.gateMsgAt = this.time;
-          const blocked = this.blockedBiome(p, dist);
+          if (p.isBot && p.ai) p.ai.decideTimer = 0;
           this.pushEvent({
             type: 'gate', id: p.id, x: p.x, y: p.y,
-            req: blocked ? BIOME_GATES[blocked] || 0 : 0,
+            req: this.nextGate(p.mass),
           });
         }
       }
@@ -306,7 +295,7 @@ export class Game {
   fireShot(p, angle, opts = {}) {
     const cost = opts.cost ?? Math.max(SHOT.minCost, p.mass * SHOT.costPct);
     const cd = opts.cd ?? SHOT.cd;
-    const dmgMult = opts.dmgMult ?? SHOT.dmgMult;
+    const dmgMult = opts.dmgMult ?? Math.min(10, SHOT.dmgMult + 0.0025 * p.mass);
     const speed = opts.speed ?? SHOT.speed;
     p.mass -= cost;
     p.fireCd = cd;
@@ -334,12 +323,35 @@ export class Game {
         this.shatterShot(s);
         continue;
       }
+      const owner = this.players.get(s.owner);
+      if (owner && !owner.isBot) {
+        let best = null, bestD = 620;
+        const sp = Math.hypot(s.vx, s.vy) || 1;
+        for (const p of organisms) {
+          if (p.id === s.owner || !p.alive) continue;
+          const dx = p.x - s.x, dy = p.y - s.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if ((dx * s.vx + dy * s.vy) / (d * sp) < 0.82) continue;
+          if (d < bestD) { best = { x: dx / d, y: dy / d }; bestD = d; }
+        }
+        if (best) {
+          const speed = Math.hypot(s.vx, s.vy);
+          const curA = Math.atan2(s.vy, s.vx);
+          const tgtA = Math.atan2(best.y, best.x);
+          let da = tgtA - curA;
+          while (da > Math.PI) da -= 2 * Math.PI;
+          while (da < -Math.PI) da += 2 * Math.PI;
+          const turn = Math.max(-2.2 * dt, Math.min(2.2 * dt, da));
+          const na = curA + turn;
+          s.vx = Math.cos(na) * speed;
+          s.vy = Math.sin(na) * speed;
+        }
+      }
       for (const p of organisms) {
         if (p.id === s.owner || !p.alive) continue;
         const rr = radiusFromMass(p.mass) + 7;
         const dx = p.x - s.x, dy = p.y - s.y;
         if (dx * dx + dy * dy > rr * rr) continue;
-        const owner = this.players.get(s.owner);
         const dmg = s.mass * s.dmgMult;
         this.pushEvent({ type: 'shotHit', id: p.id, ownerId: s.owner, x: s.x, y: s.y, hue: s.hue });
         this.projectiles.delete(s.id);
@@ -370,8 +382,8 @@ export class Game {
     }
   }
 
-  contactDrain(killer, victim, dt) {
-    if (P.hasMod(victim, 'regen', 'carapace') && victim.shieldCd <= 0) {
+  contactDrain(killer, victim, dt, gentle = false) {
+    if (!gentle && P.hasMod(victim, 'regen', 'carapace') && victim.shieldCd <= 0) {
       victim.mass = Math.max(50, victim.mass * 0.35);
       victim.shieldCd = 20;
       const a = Math.atan2(victim.y - killer.y, victim.x - killer.x);
@@ -379,7 +391,7 @@ export class Game {
       this.pushEvent({ type: 'shield', id: victim.id, x: victim.x, y: victim.y });
       return;
     }
-    const rate = 40 + victim.mass * 0.5;
+    const rate = gentle ? 14 + victim.mass * 0.1 : 40 + victim.mass * 0.5;
     const drained = Math.min(victim.mass - 50, rate * dt);
     if (drained > 0) {
       victim.mass -= drained;
@@ -409,9 +421,27 @@ export class Game {
     if (victim.mass <= 50.5) this.finalizeKill(killer, victim);
   }
 
+  dropLoot(x, y, loot, hue) {
+    const n = Math.max(4, Math.min(30, Math.ceil(loot / 80)));
+    const value = loot / n;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * 90;
+      const id = uid();
+      this.food.set(id, {
+        id, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d,
+        r: 5 + Math.min(9, Math.sqrt(value)),
+        color: `hsl(${hue},85%,68%)`, value, biome: biomeAt(x, y).id,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
   finalizeKill(killer, victim) {
-    killer.mass = Math.min(MASS_CAP, killer.mass + Math.max(30, victim.mass * 0.35));
+    killer.mass = Math.min(MASS_CAP, killer.mass + Math.max(15, victim.mass * 0.2));
     killer.kills += 1;
+    const loot = victim.mass * 0.5;
+    this.dropLoot(victim.x, victim.y, loot, victim.hue);
     victim.alive = false;
     victim.survivedAt = this.time;
     victim.respawnAt = this.time + (victim.isBot ? 3 + Math.random() * 3 : 0);
@@ -419,7 +449,7 @@ export class Game {
       type: 'kill', killerId: killer.id, victimId: victim.id,
       killerName: killer.name, victimName: victim.name, x: victim.x, y: victim.y,
       hue: victim.hue, size: radiusFromMass(victim.mass),
-      mass: Math.round(victim.mass),
+      mass: Math.round(victim.mass), loot: Math.round(loot),
     });
   }
 
@@ -437,6 +467,10 @@ export class Game {
           this.contactDrain(a, b, dt);
         } else if (b.mass > a.mass * EAT_RATIO) {
           this.contactDrain(b, a, dt);
+        } else if (a.mass * 1.06 < b.mass || b.mass * 1.06 < a.mass) {
+          const big = a.mass >= b.mass ? a : b;
+          const small = a.mass >= b.mass ? b : a;
+          this.contactDrain(big, small, dt, true);
         } else {
           const overlap = (minD - dist) / 2;
           const nx = dx / dist, ny = dy / dist;
