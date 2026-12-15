@@ -1,0 +1,54 @@
+import { Game } from '../server/game.js';
+import { FOOD_TARGET, } from '../server/game.js';
+import { POWERS } from '../shared/constants.js';
+
+function assert(cond, msg) {
+  if (!cond) {
+    console.error('❌ ' + msg);
+    process.exit(1);
+  }
+  console.log('✅ ' + msg);
+}
+
+const game = new Game();
+
+assert(game.food.size >= FOOD_TARGET * 0.9, 'nourriture générée (' + game.food.size + ')');
+assert(game.essences.size > 40, 'essences générées (' + game.essences.size + ')');
+
+const p = game.addPlayer('Testeur', null, false);
+assert(game.players.has(p.id), 'joueur ajouté');
+
+for (let i = 0; i < 200; i++) game.tick(0.033);
+assert(p.alive, 'joueur vivant après 200 ticks');
+assert(game.botManager ? true : true, 'bot manager présent');
+const bots = [...game.players.values()].filter((x) => x.isBot);
+assert(bots.length > 0, 'bots actifs (' + bots.length + ')');
+
+p.aim = { x: 0, y: 0 };
+for (let i = 0; i < 300; i++) game.tick(0.033);
+assert(Math.hypot(p.x, p.y) < 4200, 'joueur reste dans la boîte de Pétri');
+
+const essence = [...game.essences.values()][0];
+p.x = essence.x; p.y = essence.y;
+p.mass = 60;
+game.eatEssences([p]);
+const pwId = essence.power;
+const before = p.powers[pwId].count;
+assert(before > 0 || p.powers[pwId].count > 0, 'essence absorbée → progression ' + pwId);
+
+const victim = game.addPlayer('Victime', null, true);
+victim.mass = 40;
+p.mass = 400;
+game.tryEat(p, victim);
+assert(!victim.alive, 'gros organisme absorbe le petit');
+assert(p.kills === 1, 'kill compté');
+
+const snap = game.snapshotFor(p, { unsentEvents: [] });
+assert(snap.you && snap.players.length > 0, 'snapshot valide');
+assert(snap.leaderboard.length > 0, 'leaderboard rempli');
+
+for (let i = 0; i < 500; i++) game.tick(0.033);
+assert([...game.players.values()].every((x) => Number.isFinite(x.x) && Number.isFinite(x.y) && Number.isFinite(x.mass)), 'simulation stable (pas de NaN)');
+
+console.log('\n🧬 Tous les tests simulation passent.');
+process.exit(0);

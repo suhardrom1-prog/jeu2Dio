@@ -1,0 +1,216 @@
+import { POWERS, DIFFICULTIES, WORLD, BIOMES, radiusFromMass, tierFromCount } from '../shared/constants.js';
+import { biomeAt, randomPointInBiome } from './map.js';
+import * as P from './powers.js';
+
+const BOT_NAMES = ['Myxo', 'Zwap', 'Kloro', 'Blorp', 'Nibbla', 'Gloop', 'Vex', 'Munchy', 'Spor', 'Wiggle', 'Ooze', 'Fungo', 'Slurp', 'Plank', 'Mitzy', 'Bubule', 'Krill', 'Amo'];
+
+export class BotManager {
+  constructor(game) {
+    this.game = game;
+    this.difficulty = 'normal';
+    this.desired = 12;
+    this.trickleTimer = 0;
+  }
+
+  register(bot) {
+    bot.ai = {
+      diff: DIFFICULTIES[this.difficulty],
+      state: 'farm',
+      targetId: null,
+      goal: { x: bot.x, y: bot.y },
+      decideTimer: Math.random() * 1,
+    };
+  }
+
+  unregister(id) {}
+
+  setDifficulty(d) {
+    if (!DIFFICULTIES[d]) return;
+    this.difficulty = d;
+    for (const bot of this.game.players.values()) {
+      if (bot.isBot && bot.ai) bot.ai.diff = DIFFICULTIES[d];
+    }
+  }
+
+  strongestHuman() {
+    let best = null;
+    for (const p of this.game.players.values()) {
+      if (!p.isBot && p.alive && (!best || p.mass > best.mass)) best = p;
+    }
+    return best;
+  }
+
+  maintain() {
+    const alive = [...this.game.players.values()].filter((p) => p.isBot && p.alive);
+    const dead = [...this.game.players.values()].filter((p) => p.isBot && !p.alive);
+    for (const bot of dead) {
+      if (this.game.time >= bot.respawnAt && alive.length + dead.length <= this.desired) {
+        const kept = Object.fromEntries(
+          Object.entries(bot.powers).map(([k, v]) => [k, Math.floor(v.count * 0.25)])
+        );
+        this.game.respawn(bot);
+        for (const id of Object.keys(kept)) bot.powers[id].count = kept[id];
+        this.recomputeTiers(bot);
+        this.register(bot);
+      }
+    }
+    if (alive.length + dead.length < this.desired && Math.random() < 0.05) {
+      this.spawnBot();
+    }
+  }
+
+  recomputeTiers(bot) {
+    for (const id of Object.keys(POWERS)) {
+      const pw = bot.powers[id];
+      pw.tier = tierFromCount(POWERS[id].tiers, pw.count);
+    }
+  }
+
+  spawnBot() {
+    const used = new Set([...this.game.players.values()].map((p) => p.name));
+    const pool = BOT_NAMES.filter((n) => !used.has(n));
+    const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'Bot-' + Math.floor(Math.random() * 999);
+    const bot = this.game.addPlayer(name, null, true);
+    return bot;
+  }
+
+  update(dt) {
+    const game = this.game;
+    const human = this.strongestHuman();
+    const playerTierSum = human ? P.tierSum(human) : 4;
+    const targetTierSum = Math.min(28, (2 + playerTierSum * 0.7) * (human ? DIFFICULTIES[this.difficulty].scale : 1));
+
+    this.trickleTimer -= dt;
+    if (this.trickleTimer <= 0) {
+      this.trickleTimer = 0.8;
+      for (const bot of game.players.values()) {
+        if (!bot.isBot || !bot.alive || !bot.ai) continue;
+        if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
+          const pool = Object.keys(POWERS);
+          const powerId = pool[Math.floor(Math.random() * pool.length)];
+          P.addProgress(bot, powerId, 1, null, bot);
+        }
+        const refMass = human ? human.mass : 300;
+        const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);
+        if (bot.mass < targetMass * 0.6 && Math.random() < 0.5) {
+          bot.mass = Math.min(targetMass, bot.mass + 30);
+        }
+      }
+    }
+
+    const organisms = [...game.players.values()].filter((p) => p.alive);
+    for (const bot of game.players.values()) {
+      if (!bot.isBot || !bot.alive || !bot.ai) continue;
+      const ai = bot.ai;
+      ai.decideTimer -= dt;
+
+      if (ai.state === 'hunt' && ai.targetId) {
+        const prey = game.players.get(ai.targetId);
+        if (!prey || !prey.alive || bot.mass < prey.mass * 1.15) {
+          ai.state = 'farm'; ai.targetId = null;
+        } else {
+          const d = Math.hypot(prey.x - bot.x, prey.y - bot.y);
+          const t = (d / this.baseSpeed(bot)) * ai.diff.predict;
+          bot.aim.x = prey.x + prey.vx * t;
+          bot.aim.y = prey.y + prey.vy * t;
+          if (d < 320 && P.hasMod(bot, 'vitesse', 'dash') && bot.dashCd <= 0 && Math.random() < ai.diff.aggro) {
+            bot.dashRequested = true;
+          }
+        }
+      }
+
+      if (ai.decideTimer <= 0) {
+        ai.decideTimer = ai.diff.react * (0.7 + Math.random() * 0.6);
+        this.decide(bot, organisms);
+      }
+
+      if (ai.state === 'farm' || ai.state === 'flee' || ai.state === 'core') {
+        const d = Math.hypot(ai.goal.x - bot.x, ai.goal.y - bot.y);
+        if (d < 60) this.pickFarmGoal(bot);
+        else {
+          bot.aim.x = ai.goal.x; bot.aim.y = ai.goal.y;
+        }
+      }
+    }
+  }
+
+  baseSpeed(p) {
+    const r = radiusFromMass(p.mass);
+    return 300 * Math.pow(18 / r, 0.18);
+  }
+
+  decide(bot, organisms) {
+    const ai = bot.ai;
+    const vision = 500 + 500 * ai.diff.dodge;
+    let threat = null, threatD = Infinity;
+    let prey = null, preyD = Infinity;
+
+    for (const other of organisms) {
+      if (other === bot) continue;
+      if (other.isBot && ai.diff.aggro < 0.5 && Math.random() < 0.5) continue;
+      const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+      if (d > vision) continue;
+      const camo = P.camoAlpha(other);
+      const spotChance = camo < 0.3 ? ai.diff.dodge * 0.4 : 1;
+      if (Math.random() > spotChance) continue;
+      if (other.mass > bot.mass * 1.2 && d < threatD) { threat = other; threatD = d; }
+      if (bot.mass > other.mass * 1.3 && d < preyD) { prey = other; preyD = d; }
+    }
+
+    if (threat && threatD < vision * 0.8 && Math.random() < 0.5 + ai.diff.dodge * 0.5) {
+      ai.state = 'flee';
+      const a = Math.atan2(bot.y - threat.y, bot.x - threat.x) + (Math.random() - 0.5) * 0.8;
+      const fleeDist = 500;
+      ai.goal.x = bot.x + Math.cos(a) * fleeDist;
+      ai.goal.y = bot.y + Math.sin(a) * fleeDist;
+      const dist = Math.hypot(ai.goal.x, ai.goal.y);
+      if (dist > WORLD.radius - 120) {
+        ai.goal.x *= (WORLD.radius - 200) / dist;
+        ai.goal.y *= (WORLD.radius - 200) / dist;
+      }
+      return;
+    }
+
+    if (prey && Math.random() < ai.diff.aggro) {
+      ai.state = 'hunt';
+      ai.targetId = prey.id;
+      return;
+    }
+
+    this.pickFarmGoal(bot);
+    ai.state = 'farm';
+  }
+
+  pickFarmGoal(bot) {
+    const ai = bot.ai;
+    const game = this.game;
+    if (P.tierSum(bot) > 8 && Math.random() < 0.35) {
+      const p = randomPointInBiome(BIOMES[0]);
+      ai.goal = p;
+      ai.state = 'core';
+      return;
+    }
+    let bestEssence = null, bestD = 1100;
+    for (const e of game.essences.values()) {
+      const d = Math.hypot(e.x - bot.x, e.y - bot.y);
+      const preferred = e.power === biomeAt(bot.x, bot.y).essence ? 0.6 : 1;
+      if (d * preferred < bestD) { bestEssence = e; bestD = d * preferred; }
+    }
+    if (bestEssence && Math.random() < 0.75) {
+      ai.goal = { x: bestEssence.x, y: bestEssence.y };
+      return;
+    }
+    let bestFood = null, bestFD = 700;
+    for (const f of game.food.values()) {
+      const d = Math.hypot(f.x - bot.x, f.y - bot.y);
+      if (d < bestFD) { bestFood = f; bestFD = d; }
+    }
+    if (bestFood) {
+      ai.goal = { x: bestFood.x, y: bestFood.y };
+    } else {
+      const p = randomPointInBiome(biomeAt(bot.x, bot.y));
+      ai.goal = p;
+    }
+    ai.state = 'farm';
+  }
+}

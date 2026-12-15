@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>🧬 Symbiose.io</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="mass-display">🧬 <span id="mass-value">60</span></div>
+    <div id="leaderboard"></div>
+    <canvas id="minimap" width="170" height="170"></canvas>
+    <div id="powerbar"></div>
+    <div id="biome-banner"></div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="panel menu-panel">
+      <h1 class="title">🧬 SYMBIOSE<span>.io</span></h1>
+      <p class="tagline">Mange. Mute. Absorbe. Deviens l'organisme ultime.</p>
+      <input id="name-input" maxlength="16" placeholder="Ton nom d'organisme" autocomplete="off" />
+      <div class="diff-grid">
+        <button class="diff-btn" data-diff="facile">Facile</button>
+        <button class="diff-btn selected" data-diff="normal">Normal</button>
+        <button class="diff-btn" data-diff="difficile">Difficile</button>
+        <button class="diff-btn" data-diff="cauchemar">Cauchemar</button>
+      </div>
+      <button id="play-btn" class="primary">JOUER</button>
+      <div class="help">
+        <span>Souris — se déplacer</span>
+        <span>Clic / Espace — Impulsion</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="death" class="overlay hidden">
+    <div class="panel">
+      <h2>Tu as été absorbé…</h2>
+      <p id="death-info"></p>
+      <div id="death-stats"></div>
+      <button id="respawn-btn" class="primary">RENAÎTRE</button>
+      <button id="menu-btn" class="secondary">Menu</button>
+    </div>
+  </div>
+
+  <div id="choice" class="overlay hidden">
+    <div class="panel choice-panel">
+      <h2 id="choice-title">Évolution !</h2>
+      <p>Choisis une spécialisation :</p>
+      <div id="choice-options"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

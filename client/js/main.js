@@ -1,0 +1,468 @@
+import { WORLD, BIOMES, POWERS, TIERS, tierFromCount } from '/shared/constants.js';
+import { Net } from './net.js';
+import { Effects } from './effects.js';
+import { sfx } from './audio.js';
+import { drawWorld, drawMinimap } from './render.js';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const minimap = document.getElementById('minimap');
+const mctx = minimap.getContext('2d');
+const hud = document.getElementById('hud');
+const menu = document.getElementById('menu');
+const deathOverlay = document.getElementById('death');
+const choiceOverlay = document.getElementById('choice');
+
+const state = {
+  youId: null,
+  you: null,
+  players: new Map(),
+  food: new Map(),
+  essences: new Map(),
+  leaderboard: [],
+  pending: null,
+  playing: false,
+  peakMass: 60,
+  deathShown: false,
+};
+
+const cam = { x: 0, y: 0, zoom: 0.8, shakeX: 0, shakeY: 0 };
+const effects = new Effects();
+const net = new Net(onMessage);
+
+let mouse = { x: innerWidth / 2, y: innerHeight / 2 };
+let myAim = { x: 0, y: 0 };
+let animT = 0;
+let lastFrame = performance.now();
+let difficulty = 'normal';
+let myKillerName = null;
+let hudTimer = 0;
+let inputTimer = 0;
+let lastBiomeId = null;
+let dashQueued = false;
+
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+function resize() {
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  minimap.width = 170 * dpr;
+  minimap.height = 170 * dpr;
+}
+addEventListener('resize', resize);
+resize();
+
+addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('mousedown', (e) => { if (e.target === canvas) dashQueued = true; });
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { dashQueued = true; e.preventDefault(); }
+  if (state.pending && (e.code === 'Digit1' || e.code === 'Digit2')) {
+    const idx = e.code === 'Digit1' ? 0 : 1;
+    const opt = state.pending.options[idx];
+    if (opt) chooseMod(opt.id);
+  }
+});
+
+document.querySelectorAll('.diff-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    difficulty = btn.dataset.diff;
+  });
+});
+
+const nameInput = document.getElementById('name-input');
+nameInput.value = localStorage.getItem('symbiose-name') || '';
+
+document.getElementById('play-btn').addEventListener('click', startGame);
+nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') startGame(); });
+
+document.getElementById('respawn-btn').addEventListener('click', () => {
+  deathOverlay.classList.add('hidden');
+  state.deathShown = false;
+  net.send({ type: 'respawn' });
+});
+
+document.getElementById('menu-btn').addEventListener('click', () => location.reload());
+
+function startGame() {
+  const name = nameInput.value.trim() || 'Organisme';
+  localStorage.setItem('symbiose-name', name);
+  net.connect()
+    .then(() => net.send({ type: 'join', name, difficulty }))
+    .catch(() => alert('Impossible de se connecter au serveur.'));
+}
+
+function onMessage(msg) {
+  if (msg.type === 'init') {
+    state.youId = msg.id;
+    state.playing = true;
+    state.deathShown = false;
+    menu.classList.add('hidden');
+    hud.classList.remove('hidden');
+    deathOverlay.classList.add('hidden');
+    return;
+  }
+  if (msg.type !== 'snapshot') return;
+
+  const sy = msg.you;
+  if (!state.you) {
+    state.you = { ...sy, x: sy.x, y: sy.y, tx: sy.x, ty: sy.y, eye: 0, seed: sy.seed };
+    cam.x = sy.x; cam.y = sy.y;
+  }
+  const you = state.you;
+  you.mass = sy.mass;
+  you.alive = sy.alive;
+  you.orbs = sy.orbs;
+  you.hue = sy.hue;
+  you.camo = 1;
+  you.r = sy.r;
+  you.dashCd = sy.dashCd;
+  you.shieldCd = sy.shieldCd;
+  you.poison = sy.poison;
+  you.kills = sy.kills;
+  you.peak = sy.peak;
+  you.survived = sy.survived;
+  state.peakMass = Math.max(state.peakMass, sy.mass);
+
+  const d = Math.hypot(sy.x - you.x, sy.y - you.y);
+  if (d > 160) {
+    you.x = sy.x; you.y = sy.y;
+    you.vx = sy.vx; you.vy = sy.vy;
+  } else {
+    you.x += (sy.x - you.x) * 0.3;
+    you.y += (sy.y - you.y) * 0.3;
+    you.vx = you.vx * 0.7 + sy.vx * 0.3;
+    you.vy = you.vy * 0.7 + sy.vy * 0.3;
+  }
+
+  state.players.clear();
+  for (const pl of msg.players) {
+    let e = { ...pl };
+    if (pl.id === state.youId) {
+      e.x = you.x; e.y = you.y; e.vx = you.vx; e.vy = you.vy;
+      e.eye = you.eye || pl.eye;
+    } else {
+      e.x = pl.x; e.y = pl.y;
+    }
+    state.players.set(pl.id, e);
+  }
+  const meEntry = state.players.get(state.youId);
+  if (meEntry && meEntry.name) you.name = meEntry.name;
+
+  state.food = new Map(msg.food.map((f) => [f.id, f]));
+  state.essences = new Map(msg.essences.map((e) => [e.id, e]));
+  state.leaderboard = msg.leaderboard;
+
+  for (const ev of msg.events) handleEvent(ev);
+  handlePending(msg.pending);
+
+  if (you.alive === false && !state.deathShown && state.playing) {
+    state.deathShown = true;
+    showDeath();
+  }
+}
+
+function nearCam(x, y) {
+  const you = state.you;
+  if (!you) return false;
+  return Math.hypot(x - you.x, y - you.y) < 1300;
+}
+
+function handleEvent(ev) {
+  const def = POWERS[ev.power];
+  switch (ev.type) {
+    case 'kill': {
+      effects.fragments(ev.x, ev.y, Math.max(20, ev.size || 30), ev.hue, 12);
+      effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 26, 340, 4);
+      effects.ring(ev.x, ev.y, `hsl(${ev.hue},85%,72%)`, (ev.size || 40) * 3.2, 0.65, 5);
+      if (ev.killerId === state.youId) {
+        effects.slowmo(0.18);
+        effects.addShake(15);
+        effects.doFlash('#ffffff', 0.16);
+        sfx.boom();
+        effects.text(ev.x, ev.y, 'ABSORBÉ ! +' + ev.mass, '#ffd76b', 22);
+      } else if (ev.victimId === state.youId) {
+        myKillerName = ev.killerName;
+        effects.addShake(10);
+        effects.doFlash('#ff3b5c', 0.3);
+        sfx.death();
+      } else if (nearCam(ev.x, ev.y)) {
+        effects.addShake(5);
+      }
+      break;
+    }
+    case 'essence': {
+      if (!def) break;
+      if (ev.id === state.youId) {
+        sfx.chime();
+        effects.spiral(ev.x, ev.y, def.color, () => ({ x: state.you.x, y: state.you.y }), (tx, ty, color) => {
+          effects.burst(tx, ty, color, 14, 200, 3.5);
+          effects.ring(tx, ty, color, 90, 0.45, 3.5);
+        });
+        effects.text(ev.x, ev.y, '+' + def.name, def.color, 17);
+      } else if (nearCam(ev.x, ev.y)) {
+        effects.burst(ev.x, ev.y, def.color, 8, 150, 3);
+      }
+      break;
+    }
+    case 'tierup': {
+      if (ev.id === state.youId && state.you) {
+        sfx.tier();
+        effects.ring(state.you.x, state.you.y, POWERS[ev.power].color, 150, 0.8, 6);
+        effects.text(state.you.x, state.you.y - state.you.r - 30, 'Palier ' + (TIERS[ev.tier - 1] || ev.tier) + ' !', POWERS[ev.power].color, 21);
+      }
+      break;
+    }
+    case 'eat': {
+      if (ev.id === state.youId) {
+        sfx.pop(0.8 + Math.random() * 0.5);
+        effects.burst(ev.x, ev.y, ev.color, 4, 130, 2.5, 0.4);
+      }
+      break;
+    }
+    case 'dash': {
+      if (nearCam(ev.x, ev.y)) {
+        if (ev.id === state.youId) sfx.dash();
+        effects.ring(ev.x, ev.y, 'rgba(180,220,255,0.8)', 64, 0.35, 3);
+      }
+      break;
+    }
+    case 'shield': {
+      if (ev.id === state.youId) sfx.shield();
+      effects.ring(ev.x, ev.y, '#7fd6ff', 130, 0.55, 5);
+      effects.doFlash('#7fd6ff', 0.12);
+      break;
+    }
+    case 'spikes': {
+      if (nearCam(ev.x, ev.y)) {
+        if (ev.id === state.youId) sfx.spikes();
+        effects.burst(ev.x, ev.y, '#ff8a3d', 10, 220, 3);
+      }
+      break;
+    }
+    case 'venom': {
+      if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, '#7dff7d', 8, 170, 3);
+      break;
+    }
+    case 'mod': {
+      if (ev.id === state.youId && state.you && def) {
+        const mod = def.modifiers.find((m) => m.id === ev.mod);
+        if (mod) effects.text(state.you.x, state.you.y - state.you.r - 20, mod.name + ' !', def.color, 19);
+      }
+      break;
+    }
+  }
+}
+
+function handlePending(pending) {
+  state.pending = pending;
+  if (!pending) {
+    choiceOverlay.classList.add('hidden');
+    return;
+  }
+  const def = POWERS[pending.power];
+  if (!def) return;
+  document.getElementById('choice-title').textContent = '🧬 ' + def.name + ' — évolution !';
+  const box = document.getElementById('choice-options');
+  const key = pending.power + ':' + pending.options.map((o) => o.id).join(',');
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = '';
+  pending.options.forEach((opt, i) => {
+    const card = document.createElement('div');
+    card.className = 'choice-card';
+    card.style.borderColor = def.color + '88';
+    card.innerHTML = `<div class="c-name" style="color:${def.color}">${opt.name}</div>
+      <div class="c-desc">${opt.desc}</div>
+      <span class="c-key">Touche ${i + 1}</span>`;
+    card.addEventListener('click', () => chooseMod(opt.id));
+    box.appendChild(card);
+  });
+  choiceOverlay.classList.remove('hidden');
+}
+
+function chooseMod(modId) {
+  if (!state.pending) return;
+  net.send({ type: 'choose', power: state.pending.power, mod: modId });
+  state.pending = null;
+  choiceOverlay.classList.add('hidden');
+}
+
+function showDeath() {
+  const you = state.you;
+  document.getElementById('death-info').textContent = myKillerName
+    ? `Absorbé par ${myKillerName}`
+    : 'Ton organisme a disparu dans la boîte de Pétri…';
+  const mins = Math.floor((you.survived || 0) / 60);
+  const secs = Math.floor((you.survived || 0) % 60);
+  document.getElementById('death-stats').innerHTML =
+    `Masse max : <b>${Math.round(state.peakMass)}</b><br>` +
+    `Organismes absorbés : <b>${you.kills || 0}</b><br>` +
+    `Temps de survie : <b>${mins}m ${secs}s</b>`;
+  deathOverlay.classList.remove('hidden');
+}
+
+function localSpeedMultiplier() {
+  const you = state.you;
+  let m = 1;
+  const vit = you.orbs && you.orbs.find((o) => o.id === 'vitesse');
+  if (vit && vit.tier > 0) {
+    m = 1 + 0.1 * vit.tier;
+    if (vit.mods && vit.mods.includes('celerite')) m += 0.06;
+  }
+  return m;
+}
+
+function updatePrediction(dt) {
+  const you = state.you;
+  if (!you || !you.alive || !state.playing) return;
+
+  const r = you.r;
+  const base = 300 * Math.pow(18 / r, 0.18) * localSpeedMultiplier();
+  let dx = myAim.x - you.x, dy = myAim.y - you.y;
+  const d = Math.hypot(dx, dy);
+  if (d > 4) {
+    const k = 1 - Math.exp(-6 * dt);
+    you.vx += ((dx / d) * base - you.vx) * k;
+    you.vy += ((dy / d) * base - you.vy) * k;
+  } else {
+    const k = 1 - Math.exp(-6 * dt);
+    you.vx -= you.vx * k;
+    you.vy -= you.vy * k;
+  }
+  you.x += you.vx * dt;
+  you.y += you.vy * dt;
+  const dist = Math.hypot(you.x, you.y);
+  const maxDist = WORLD.radius - r * 0.5;
+  if (dist > maxDist) {
+    const s = maxDist / dist;
+    you.x *= s; you.y *= s;
+    you.vx *= 0.4; you.vy *= 0.4;
+  }
+  if (d > 4) you.eye = Math.atan2(dy, dx);
+
+  const me = state.players.get(state.youId);
+  if (me) { me.x = you.x; me.y = you.y; me.vx = you.vx; me.vy = you.vy; me.eye = you.eye; }
+}
+
+function smoothEntities(dt) {
+  const k = Math.min(1, dt * 11);
+  for (const p of state.players.values()) {
+    if (p.id === state.youId) continue;
+    p.x += (p.tx - p.x) * k;
+    p.y += (p.ty - p.y) * k;
+  }
+}
+
+function updateCamera(dt) {
+  const you = state.you;
+  if (you) {
+    cam.x += (you.x - cam.x) * Math.min(1, dt * 5);
+    cam.y += (you.y - cam.y) * Math.min(1, dt * 5);
+    const targetZoom = Math.max(0.35, Math.min(1.3, 1.1 * Math.pow(24 / (you.r + 8), 0.32)));
+    cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 3);
+  }
+  cam.shakeX = effects.shakeX * dpr;
+  cam.shakeY = effects.shakeY * dpr;
+}
+
+function sendInput(dt) {
+  inputTimer -= dt;
+  if (inputTimer > 0 || !state.playing) return;
+  inputTimer = 0.05;
+  const w = canvas.width, h = canvas.height;
+  myAim.x = cam.x + (mouse.x * dpr - w / 2) / (cam.zoom * dpr);
+  myAim.y = cam.y + (mouse.y * dpr - h / 2) / (cam.zoom * dpr);
+  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued });
+  dashQueued = false;
+}
+
+function updateHud(dt) {
+  hudTimer -= dt;
+  if (hudTimer > 0) return;
+  hudTimer = 0.2;
+  const you = state.you;
+  if (!you) return;
+
+  document.getElementById('mass-value').textContent = Math.round(you.mass);
+
+  const lb = document.getElementById('leaderboard');
+  let html = '<div class="lb-title">Classement</div>';
+  state.leaderboard.forEach((row, i) => {
+    const me = row.id === state.youId ? ' me' : '';
+    const bot = row.isBot ? ' 🤖' : '';
+    html += `<div class="row${me}"><span>${i + 1}. ${escapeHtml(row.name)}${bot}</span><span class="score">${row.mass}</span></div>`;
+  });
+  lb.innerHTML = html;
+
+  const bar = document.getElementById('powerbar');
+  let phtml = '';
+  for (const id of Object.keys(POWERS)) {
+    const def = POWERS[id];
+    const orb = you.orbs && you.orbs.find((o) => o.id === id);
+    if (!orb || orb.count <= 0) continue;
+    const tiers = def.tiers;
+    const tier = orb.tier;
+    const prev = tier > 0 ? tiers[tier - 1] : 0;
+    const next = tier < tiers.length ? tiers[tier] : tiers[tiers.length - 1];
+    const frac = tier >= tiers.length ? 1 : Math.max(0, Math.min(1, (orb.count - prev) / (next - prev)));
+    const mods = (orb.mods || []).map((m) => {
+      const md = def.modifiers.find((x) => x.id === m);
+      return md ? `<span class="p-mod">${md.name}</span>` : '';
+    }).join('');
+    phtml += `<div class="power-slot" style="border-color:${def.color}44">
+      <div class="p-head">
+        <span class="p-dot" style="background:${def.color};color:${def.color}"></span>
+        <span class="p-name">${def.name}</span>
+        ${tier > 0 ? `<span class="p-tier" style="color:${def.color}">${TIERS[tier - 1]}</span>` : ''}
+      </div>
+      <div class="p-bar"><div class="p-fill" style="width:${frac * 100}%;background:${def.color}"></div></div>
+      ${mods ? `<div class="p-mods">${mods}</div>` : ''}
+    </div>`;
+  }
+  bar.innerHTML = phtml;
+
+  const b = biomeAtPoint(you.x, you.y);
+  if (b && b.id !== lastBiomeId) {
+    lastBiomeId = b.id;
+    const banner = document.getElementById('biome-banner');
+    banner.textContent = b.name;
+    banner.style.color = b.accent;
+    banner.classList.add('show');
+    clearTimeout(banner._t);
+    banner._t = setTimeout(() => banner.classList.remove('show'), 2200);
+  }
+}
+
+function biomeAtPoint(x, y) {
+  const d = Math.hypot(x, y) / WORLD.radius;
+  for (const b of BIOMES) if (d >= b.inner && d < b.outer) return b;
+  return null;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function frame(now) {
+  const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  effects.update(rawDt);
+  animT += rawDt * effects.timeScale;
+
+  updatePrediction(rawDt);
+  smoothEntities(rawDt);
+  updateCamera(rawDt);
+  sendInput(rawDt);
+
+  cam.zoomR = cam.zoom * dpr;
+  drawWorld(ctx, state, { ...cam, zoom: cam.zoomR }, effects, animT);
+  drawMinimap(mctx, state);
+  updateHud(rawDt);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
