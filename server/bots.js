@@ -1,8 +1,23 @@
-import { POWERS, DIFFICULTIES, WORLD, BIOMES, radiusFromMass, tierFromCount } from '../shared/constants.js';
+import { POWERS, DIFFICULTIES, WORLD, BIOMES, BIOME_MASS_CAP, radiusFromMass, tierFromCount } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome } from './map.js';
 import * as P from './powers.js';
 
 const BOT_NAMES = ['Myxo', 'Zwap', 'Kloro', 'Blorp', 'Nibbla', 'Gloop', 'Vex', 'Munchy', 'Spor', 'Wiggle', 'Ooze', 'Fungo', 'Slurp', 'Plank', 'Mitzy', 'Bubule', 'Krill', 'Amo'];
+
+function massCapAt(x, y) {
+  const d = Math.hypot(x, y) / WORLD.radius;
+  for (let i = BIOMES.length - 1; i >= 0; i--) {
+    const b = BIOMES[i];
+    if (d >= b.inner && d < b.outer) return BIOME_MASS_CAP[b.id] ?? Infinity;
+  }
+  return Infinity;
+}
+
+function deeperBiome(x, y) {
+  const d = Math.hypot(x, y) / WORLD.radius;
+  const idx = BIOMES.findIndex((b) => d >= b.inner && d < b.outer);
+  return BIOMES[Math.max(0, idx - 1)];
+}
 
 export class BotManager {
   constructor(game) {
@@ -50,7 +65,7 @@ export class BotManager {
     for (const bot of dead) {
       if (this.game.time >= bot.respawnAt && alive.length + dead.length <= this.desired) {
         const kept = Object.fromEntries(
-          Object.entries(bot.powers).map(([k, v]) => [k, Math.floor(v.count * 0.25)])
+          Object.entries(bot.powers).map(([k, v]) => [k, Math.floor(v.count * 0.12)])
         );
         this.game.respawn(bot);
         for (const id of Object.keys(kept)) bot.powers[id].count = kept[id];
@@ -90,12 +105,17 @@ export class BotManager {
       for (const bot of game.players.values()) {
         if (!bot.isBot || !bot.alive || !bot.ai) continue;
         if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
-          P.addProgress(bot, bot.ai.power, 1, null, bot);
+          if (bot.mass <= massCapAt(bot.x, bot.y)) P.addProgress(bot, bot.ai.power, 1, null, bot);
         }
         const refMass = human ? human.mass : 300;
         const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);
-        if (bot.mass < targetMass * 0.6 && Math.random() < 0.5) {
-          bot.mass = Math.min(targetMass, bot.mass + 30);
+        const cap = massCapAt(bot.x, bot.y);
+        if (bot.mass > cap * 1.25 && Math.random() < 0.5) {
+          bot.ai.goal = randomPointInBiome(deeperBiome(bot.x, bot.y));
+          bot.ai.state = 'farm';
+          bot.ai.coreUntil = 0;
+        } else if (bot.mass < Math.min(targetMass, cap) * 0.6 && Math.random() < 0.5) {
+          bot.mass = Math.min(targetMass, cap, bot.mass + 30);
         }
       }
     }

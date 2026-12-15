@@ -89,10 +89,29 @@ function drawBackground(ctx, cam, zoom, t, youMass = 0) {
     const locked = youMass < gate;
     ctx.beginPath();
     ctx.arc(0, 0, rr, 0, Math.PI * 2);
-    ctx.setLineDash([18 / zoom, 14 / zoom]);
-    ctx.strokeStyle = locked ? 'rgba(255,90,110,0.55)' : 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = 3 / zoom;
-    ctx.stroke();
+    if (locked) {
+      ctx.setLineDash([10 / zoom, 7 / zoom]);
+      ctx.lineDashOffset = -t * 22 / zoom;
+      ctx.strokeStyle = 'rgba(255,110,135,0.85)';
+      ctx.lineWidth = 7 / zoom;
+      ctx.shadowColor = 'rgba(255,90,120,0.9)';
+      ctx.shadowBlur = 22;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, rr - 9 / zoom, 0, Math.PI * 2);
+      ctx.setLineDash([26 / zoom, 18 / zoom]);
+      ctx.lineDashOffset = t * 30 / zoom;
+      ctx.strokeStyle = 'rgba(255,150,170,0.45)';
+      ctx.lineWidth = 3 / zoom;
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.setLineDash([18 / zoom, 14 / zoom]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 3 / zoom;
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
     const ly = -rr;
     if (ly > viewT - 80 && ly < viewB + 80) {
