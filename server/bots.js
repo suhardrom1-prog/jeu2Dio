@@ -138,6 +138,15 @@ export class BotManager {
           if (d < 320 && Math.random() < ai.diff.aggro) {
             bot.dashRequested = true;
           }
+          if (d > 260 && d < 720 && bot.fireCd <= 0 && Math.random() < ai.diff.aggro * 0.45) {
+            const ang = Math.atan2(prey.y - bot.y, prey.x - bot.x) + (Math.random() - 0.5) * 0.45;
+            this.game.fireShot(bot, ang, {
+              cost: Math.max(10, bot.mass * 0.02),
+              cd: 3.5 + Math.random() * 2,
+              dmgMult: 1.4,
+              speed: 620,
+            });
+          }
         }
       }
 
