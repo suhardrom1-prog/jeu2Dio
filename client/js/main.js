@@ -41,7 +41,7 @@ let inputTimer = 0;
 let lastBiomeId = null;
 let dashQueued = false;
 
-const dpr = Math.min(2, window.devicePixelRatio || 1);
+const dpr = Math.min(1.5, window.devicePixelRatio || 1);
 
 function resize() {
   canvas.width = innerWidth * dpr;
@@ -321,7 +321,7 @@ function updatePrediction(dt) {
   if (!you || !you.alive || !state.playing) return;
 
   const r = you.r;
-  const base = 300 * Math.pow(18 / r, 0.18) * localSpeedMultiplier();
+  const base = 235 * Math.pow(18 / r, 0.18) * localSpeedMultiplier();
   let dx = myAim.x - you.x, dy = myAim.y - you.y;
   const d = Math.hypot(dx, dy);
   if (d > 4) {
@@ -349,7 +349,7 @@ function updatePrediction(dt) {
 }
 
 function smoothEntities(dt) {
-  const k = Math.min(1, dt * 11);
+  const k = Math.min(1, dt * 14);
   for (const p of state.players.values()) {
     if (p.id === state.youId) continue;
     p.x += (p.tx - p.x) * k;
@@ -433,7 +433,7 @@ function updateHud(dt) {
     banner.style.color = b.accent;
     banner.classList.add('show');
     clearTimeout(banner._t);
-    banner._t = setTimeout(() => banner.classList.remove('show'), 2200);
+    banner._t = setTimeout(() => banner.classList.remove('show'), 3500);
   }
 }
 

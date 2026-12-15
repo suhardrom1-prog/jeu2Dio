@@ -31,7 +31,7 @@ export class Effects {
   }
 
   text(x, y, str, color = '#ffffff', size = 16) {
-    this.texts.push({ x, y, str, color, size, life: 1.2, maxLife: 1.2, vy: -46 });
+    this.texts.push({ x, y, str, color, size, life: 2.4, maxLife: 2.4, vy: -34 });
   }
 
   fragments(x, y, r, hue, count = 10) {
