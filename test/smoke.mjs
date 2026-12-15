@@ -37,9 +37,12 @@ const before = p.powers[pwId].count;
 assert(before > 0 || p.powers[pwId].count > 0, 'essence absorbée → progression ' + pwId);
 
 const victim = game.addPlayer('Victime', null, true);
-victim.mass = 40;
-p.mass = 400;
-game.tryEat(p, victim);
+victim.mass = 400;
+p.mass = 4000;
+game.contactDrain(p, victim, 0.5);
+assert(victim.alive && victim.mass < 400, 'contact draine la masse sans tuer instantanément');
+assert(p.mass > 4000, 'le prédateur gagne la masse drainée');
+game.finalizeKill(p, victim);
 assert(!victim.alive, 'gros organisme absorbe le petit');
 assert(p.kills === 1, 'kill compté');
 

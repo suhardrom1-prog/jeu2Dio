@@ -252,6 +252,18 @@ function handleEvent(ev) {
       }
       break;
     }
+    case 'graze': {
+      if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, '#ff5c5c', 6, 140, 2.5);
+      if (ev.id === state.youId && state.you) {
+        effects.doFlash('#ff4040', 0.09);
+        effects.addShake(3);
+        if (!state.grazeWarnAt || performance.now() - state.grazeWarnAt > 2000) {
+          state.grazeWarnAt = performance.now();
+          effects.text(state.you.x, state.you.y - state.you.r - 34, '⚠ Tu te fais dévorer — fuis !', '#ff7a8a', 17);
+        }
+      }
+      break;
+    }
     case 'gate': {
       if (ev.id === state.youId && state.you) {
         effects.addShake(5);

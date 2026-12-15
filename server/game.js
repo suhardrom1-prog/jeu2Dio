@@ -72,6 +72,7 @@ export class Game {
       aim: { x: spawn.x, y: spawn.y },
       dashRequested: false, dashCd: 0,
       shieldCd: 0, poison: 0, alive: true, respawnAt: 0,
+      grazeAt: 0, spikesEvtAt: 0, venomEvtAt: 0,
       powers: {}, seed: Math.random() * 100,
       eyeAngle: 0, peakMass: 60, joinedAt: this.time, kills: 0,
     };
@@ -110,6 +111,7 @@ export class Game {
     const spawn = randomSpawnPoint();
     p.x = spawn.x; p.y = spawn.y; p.vx = 0; p.vy = 0;
     p.mass = 60; p.alive = true; p.poison = 0; p.dashCd = 0; p.shieldCd = 0;
+    p.grazeAt = 0; p.spikesEvtAt = 0; p.venomEvtAt = 0;
     p.peakMass = 60; p.joinedAt = this.time; p.kills = 0;
     for (const id of Object.keys(POWERS)) {
       p.powers[id] = { count: 0, tier: 0, mods: [] };
@@ -209,7 +211,7 @@ export class Game {
     this.applyMagnets(organisms);
     this.eatFood(organisms);
     this.eatEssences(organisms);
-    this.resolveOrganisms(organisms);
+    this.resolveOrganisms(organisms, dt);
     this.botManager.update(dt);
 
     while (this.food.size < FOOD_TARGET && Math.random() < 0.35) this.spawnFood();
@@ -290,7 +292,7 @@ export class Game {
     }
   }
 
-  tryEat(killer, victim) {
+  contactDrain(killer, victim, dt) {
     if (P.hasMod(victim, 'regen', 'carapace') && victim.shieldCd <= 0) {
       victim.mass = Math.max(50, victim.mass * 0.35);
       victim.shieldCd = 20;
@@ -299,18 +301,38 @@ export class Game {
       this.pushEvent({ type: 'shield', id: victim.id, x: victim.x, y: victim.y });
       return;
     }
-    let gain = victim.mass * 0.55;
-    if (P.hasMod(killer, 'camouflage', 'predateur') && P.effectiveAlpha(killer) < 0.5) gain *= 1.4;
-    const refl = P.reflect(victim);
-    if (refl > 0) {
-      killer.mass = Math.max(50, killer.mass - gain * refl);
-      this.pushEvent({ type: 'spikes', id: victim.id, killerId: killer.id, x: victim.x, y: victim.y, hue: victim.hue });
+    const rate = 40 + victim.mass * 0.5;
+    const drained = Math.min(victim.mass - 50, rate * dt);
+    if (drained > 0) {
+      victim.mass -= drained;
+      let gain = drained * 0.65;
+      if (P.hasMod(killer, 'camouflage', 'predateur') && P.effectiveAlpha(killer) < 0.5) gain *= 1.4;
+      killer.mass = Math.min(MASS_CAP, killer.mass + gain);
+      const refl = P.reflect(victim);
+      if (refl > 0) {
+        killer.mass = Math.max(50, killer.mass - drained * refl);
+        if (!victim.spikesEvtAt || this.time - victim.spikesEvtAt > 0.5) {
+          victim.spikesEvtAt = this.time;
+          this.pushEvent({ type: 'spikes', id: victim.id, killerId: killer.id, x: victim.x, y: victim.y, hue: victim.hue });
+        }
+      }
+      if (P.hasMod(victim, 'epines', 'venin')) {
+        killer.poison += (1 + P.tierOf(victim, 'epines') * 0.5) * dt;
+        if (!victim.venomEvtAt || this.time - victim.venomEvtAt > 1.2) {
+          victim.venomEvtAt = this.time;
+          this.pushEvent({ type: 'venom', id: killer.id, x: victim.x, y: victim.y });
+        }
+      }
     }
-    if (P.hasMod(victim, 'epines', 'venin')) {
-      killer.poison += 1 + P.tierOf(victim, 'epines') * 0.5;
-      this.pushEvent({ type: 'venom', id: killer.id, x: victim.x, y: victim.y });
+    if (!victim.grazeAt || this.time - victim.grazeAt > 0.35) {
+      victim.grazeAt = this.time;
+      this.pushEvent({ type: 'graze', id: victim.id, killerId: killer.id, x: victim.x, y: victim.y, hue: victim.hue });
     }
-    killer.mass = Math.min(MASS_CAP, killer.mass + Math.max(40, gain));
+    if (victim.mass <= 50.5) this.finalizeKill(killer, victim);
+  }
+
+  finalizeKill(killer, victim) {
+    killer.mass = Math.min(MASS_CAP, killer.mass + Math.max(30, victim.mass * 0.35));
     killer.kills += 1;
     victim.alive = false;
     victim.survivedAt = this.time;
@@ -323,7 +345,7 @@ export class Game {
     });
   }
 
-  resolveOrganisms(organisms) {
+  resolveOrganisms(organisms, dt) {
     for (let i = 0; i < organisms.length; i++) {
       for (let j = i + 1; j < organisms.length; j++) {
         const a = organisms[i], b = organisms[j];
@@ -334,9 +356,9 @@ export class Game {
         if (dist >= minD) continue;
 
         if (a.mass > b.mass * EAT_RATIO) {
-          if (dist < ra + rb * 0.5) this.tryEat(a, b);
+          this.contactDrain(a, b, dt);
         } else if (b.mass > a.mass * EAT_RATIO) {
-          if (dist < rb + ra * 0.5) this.tryEat(b, a);
+          this.contactDrain(b, a, dt);
         } else {
           const overlap = (minD - dist) / 2;
           const nx = dx / dist, ny = dy / dist;
