@@ -8,7 +8,7 @@ export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 18;
+    this.desired = 24;
     this.trickleTimer = 0;
   }
 

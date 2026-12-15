@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, POWERS, DIFFICULTIES, radiusFromMass } from '../shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssenceBiome } from './map.js';
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
@@ -117,6 +117,26 @@ export class Game {
     this.pendingChoices.delete(p.id);
   }
 
+  blockedBiome(p, dist) {
+    for (let i = BIOMES.length - 1; i >= 0; i--) {
+      const b = BIOMES[i];
+      if (dist >= b.inner * WORLD.radius && dist < b.outer * WORLD.radius) return b.id;
+    }
+    return null;
+  }
+
+  gateRadius(p, dist) {
+    for (let i = BIOMES.length - 1; i >= 0; i--) {
+      const b = BIOMES[i];
+      if (dist >= b.inner * WORLD.radius && dist < b.outer * WORLD.radius) {
+        const gate = BIOME_GATES[b.id] || 0;
+        if (p.mass >= gate) return 0;
+        return Math.min(WORLD.radius - 60, b.outer * WORLD.radius + 25);
+      }
+    }
+    return 0;
+  }
+
   baseSpeed(p) {
     const r = radiusFromMass(p.mass);
     return 235 * Math.pow(18 / r, 0.18);
@@ -151,6 +171,20 @@ export class Game {
       p.y += p.vy * dt;
 
       const dist = Math.hypot(p.x, p.y);
+      const gate = this.gateRadius(p, dist);
+      if (gate > 0 && dist < gate) {
+        const s = gate / dist;
+        p.x *= s; p.y *= s;
+        p.vx *= 0.3; p.vy *= 0.3;
+        if (!p.gateMsgAt || this.time - p.gateMsgAt > 1.5) {
+          p.gateMsgAt = this.time;
+          const blocked = this.blockedBiome(p, dist);
+          this.pushEvent({
+            type: 'gate', id: p.id, x: p.x, y: p.y,
+            req: blocked ? BIOME_GATES[blocked] || 0 : 0,
+          });
+        }
+      }
       const maxDist = WORLD.radius - r * 0.5;
       if (dist > maxDist) {
         const s = maxDist / dist;
@@ -164,8 +198,8 @@ export class Game {
       p.mass = Math.max(50, Math.min(MASS_CAP, p.mass));
       p.mass += P.regenPerSec(p) * dt;
       if (p.poison > 0) {
-        p.mass -= p.poison * 6 * dt;
-        p.poison = Math.max(0, p.poison - 0.12 * dt);
+        p.mass -= p.poison * 4.5 * dt;
+        p.poison = Math.max(0, p.poison - 0.35 * dt);
         p.mass = Math.max(50, p.mass);
         if (p.mass <= 52 && p.poison > 0) p.poison = 0;
       }
@@ -273,7 +307,7 @@ export class Game {
       this.pushEvent({ type: 'spikes', id: victim.id, killerId: killer.id, x: victim.x, y: victim.y, hue: victim.hue });
     }
     if (P.hasMod(victim, 'epines', 'venin')) {
-      killer.poison += 2 + P.tierOf(victim, 'epines');
+      killer.poison += 1 + P.tierOf(victim, 'epines') * 0.5;
       this.pushEvent({ type: 'venom', id: killer.id, x: victim.x, y: victim.y });
     }
     killer.mass = Math.min(MASS_CAP, killer.mass + Math.max(40, gain));
@@ -283,7 +317,7 @@ export class Game {
     victim.respawnAt = this.time + (victim.isBot ? 3 + Math.random() * 3 : 0);
     this.pushEvent({
       type: 'kill', killerId: killer.id, victimId: victim.id,
-      killerName: killer.name, x: victim.x, y: victim.y,
+      killerName: killer.name, victimName: victim.name, x: victim.x, y: victim.y,
       hue: victim.hue, size: radiusFromMass(victim.mass),
       mass: Math.round(victim.mass),
     });
@@ -333,7 +367,7 @@ export class Game {
       const alpha = isMe ? 1 : P.effectiveAlpha(p);
       if (!isMe) {
         const d = Math.hypot(p.x - me.x, p.y - me.y);
-        if (alpha < 0.32 && d > 450) continue;
+        if (alpha < 0.32 && d > 900) continue;
       }
       const orbs = [];
       for (const powerId of Object.keys(POWERS)) {
