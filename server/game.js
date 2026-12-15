@@ -130,7 +130,7 @@ export class Game {
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.shieldCd = Math.max(0, p.shieldCd - dt);
       const r = radiusFromMass(p.mass);
-      const speed = this.baseSpeed(p) * P.speedMult(p);
+      const speed = this.baseSpeed(p);
 
       let dx = p.aim.x - p.x, dy = p.aim.y - p.y;
       const d = Math.hypot(dx, dy);
@@ -145,13 +145,6 @@ export class Game {
         p.vx -= p.vx * k; p.vy -= p.vy * k;
       }
 
-      if (p.dashRequested && p.dashCd <= 0 && P.hasMod(p, 'vitesse', 'dash') && d > 20) {
-        const dl = Math.max(1, d);
-        p.vx += (dx / dl) * 950;
-        p.vy += (dy / dl) * 950;
-        p.dashCd = 2;
-        this.pushEvent({ type: 'dash', id: p.id, x: p.x, y: p.y });
-      }
       p.dashRequested = false;
 
       p.x += p.vx * dt;
@@ -179,6 +172,7 @@ export class Game {
       p.peakMass = Math.max(p.peakMass, p.mass);
     }
 
+    this.applyMagnets(organisms);
     this.eatFood(organisms);
     this.eatEssences(organisms);
     this.resolveOrganisms(organisms);
@@ -200,6 +194,36 @@ export class Game {
     this.botManager.maintain();
   }
 
+  applyMagnets(organisms) {
+    for (const p of organisms) {
+      const mr = P.magnetRadius(p);
+      if (!mr) continue;
+      const r = radiusFromMass(p.mass);
+      const pullR = mr + r;
+      const pullSpeed = 340 + 70 * P.tierOf(p, 'aimant');
+      const pull2 = pullR * pullR;
+      const stop2 = (r * 0.6) * (r * 0.6);
+      for (const f of this.food.values()) {
+        const dx = p.x - f.x, dy = p.y - f.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > pull2 || d2 < stop2) continue;
+        const d = Math.sqrt(d2);
+        const k = Math.min(1, (pullSpeed * 0.016) / d);
+        f.x += dx * k;
+        f.y += dy * k;
+      }
+      for (const e of this.essences.values()) {
+        const dx = p.x - e.x, dy = p.y - e.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > pull2 || d2 < stop2) continue;
+        const d = Math.sqrt(d2);
+        const k = Math.min(1, (pullSpeed * 0.012) / d);
+        e.x += dx * k;
+        e.y += dy * k;
+      }
+    }
+  }
+
   eatFood(organisms) {
     for (const p of organisms) {
       const r = radiusFromMass(p.mass);
@@ -207,7 +231,8 @@ export class Game {
         const dx = f.x - p.x, dy = f.y - p.y;
         if (dx * dx + dy * dy < (r + f.r) * (r + f.r)) {
           this.food.delete(f.id);
-          p.mass = Math.min(MASS_CAP, p.mass + f.value);
+          const gain = f.value * (P.hasMod(p, 'aimant', 'compression') ? 1.5 : 1);
+          p.mass = Math.min(MASS_CAP, p.mass + gain);
           this.pushEvent({ type: 'eat', id: p.id, x: f.x, y: f.y, color: f.color });
         }
       }
