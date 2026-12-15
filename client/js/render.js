@@ -146,13 +146,29 @@ function drawDecor(ctx, d, t, zoom) {
   }
 }
 
-export function drawOrganism(ctx, e, t, zoom, isMe) {
+export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
   const r = e.r;
   const camo = e.camo !== undefined ? e.camo : 1;
   if (camo < 0.12) return;
 
   ctx.save();
   ctx.translate(e.x, e.y);
+
+  if (!isMe && youMass) {
+    let ring = null;
+    if (e.mass > youMass * 1.25) ring = 'rgba(255,70,90,0.6)';
+    else if (youMass > e.mass * 1.25) ring = 'rgba(120,255,160,0.4)';
+    else if (camo < 0.5) ring = `rgba(255,255,255,${((0.5 - camo) * 0.8).toFixed(2)})`;
+    if (ring) {
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r + 12 / zoom, 0, Math.PI * 2);
+      ctx.setLineDash([7 / zoom, 6 / zoom]);
+      ctx.strokeStyle = ring;
+      ctx.lineWidth = 2.5 / zoom;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
 
   const sp = Math.hypot(e.vx || 0, e.vy || 0);
   const dir = Math.atan2(e.vy || 0, e.vx || 1);
@@ -356,7 +372,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
 
   const list = [...state.players.values()].sort((a, b) => a.r - b.r);
   for (const p of list) {
-    drawOrganism(ctx, p, t, zoom, p.id === state.youId);
+    drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0);
   }
 
   drawEffects(ctx, effects, zoom, t);

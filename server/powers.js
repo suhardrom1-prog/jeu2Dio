@@ -18,7 +18,7 @@ export function camoAlpha(p) {
   if (!pw || pw.tier === 0) return 1;
   let a = 1 - 0.16 * pw.tier;
   if (pw.mods.includes('ombre')) a -= 0.1;
-  return Math.max(0.06, a);
+  return Math.max(0.12, a);
 }
 
 export function reflect(p) {
