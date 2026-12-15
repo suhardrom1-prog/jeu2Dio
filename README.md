@@ -35,7 +35,7 @@ Puis ouvre **http://localhost:3000** dans ton navigateur.
 
 - **Souris** : direction
 - **Clic gauche (maintenu)** : tir de masse — éjecte un sac de masse vers le curseur
-  (dès 100 🧬, coûte ~3 % de ta masse, recharge 0,45 s). L'ennemi touché perd de la
+  (dès 70 🧬, coûte ~3 % de ta masse, recharge 0,45 s). L'ennemi touché perd de la
   masse ; un tir qui rate retombe en orbes de nourriture récupérables.
 - **Espace** : Impulsion (si le modificateur "Impulsion" est choisi)
 

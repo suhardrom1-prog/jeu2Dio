@@ -1,17 +1,14 @@
-import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass } from '../shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssenceBiome } from './map.js';
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
 
-const FOOD_TARGET = 1300;
+const FOOD_TARGET = 1600;
 const ESSENCE_TARGET = 75;
 const TICK_MS = 33;
 const SNAP_MS = 33;
 const MASS_CAP = 25000;
 const EAT_RATIO = 1.25;
-const SHOT_MIN_MASS = 100;
-const SHOT_MIN_COST = 12;
-const SHOT_LIFE = 1.3;
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -215,7 +212,7 @@ export class Game {
     }
 
     for (const p of organisms) {
-      if (p.fireHeld && p.fireCd <= 0 && p.mass >= SHOT_MIN_MASS) {
+      if (p.fireHeld && p.fireCd <= 0 && p.mass >= SHOT.minMass) {
         this.fireShot(p, p.eyeAngle, {});
       }
     }
@@ -227,8 +224,8 @@ export class Game {
     this.resolveOrganisms(organisms, dt);
     this.botManager.update(dt);
 
-    while (this.food.size < FOOD_TARGET && Math.random() < 0.35) this.spawnFood();
-    while (this.essences.size < ESSENCE_TARGET && Math.random() < 0.2) this.spawnEssence();
+    while (this.food.size < FOOD_TARGET && Math.random() < 0.55) this.spawnFood();
+    while (this.essences.size < ESSENCE_TARGET && Math.random() < 0.3) this.spawnEssence();
 
     for (const [pid, pending] of this.pendingChoices) {
       if (this.time > pending.expires) {
@@ -306,10 +303,10 @@ export class Game {
   }
 
   fireShot(p, angle, opts = {}) {
-    const cost = opts.cost ?? Math.max(SHOT_MIN_COST, p.mass * 0.03);
-    const cd = opts.cd ?? 0.45;
-    const dmgMult = opts.dmgMult ?? 2;
-    const speed = opts.speed ?? 700;
+    const cost = opts.cost ?? Math.max(SHOT.minCost, p.mass * 0.03);
+    const cd = opts.cd ?? SHOT.cd;
+    const dmgMult = opts.dmgMult ?? SHOT.dmgMult;
+    const speed = opts.speed ?? SHOT.speed;
     p.mass -= cost;
     p.fireCd = cd;
     const r = radiusFromMass(p.mass);
@@ -332,7 +329,7 @@ export class Game {
       s.y += s.vy * dt;
       s.vx *= 1 - 0.4 * dt;
       s.vy *= 1 - 0.4 * dt;
-      if (this.time - s.born >= SHOT_LIFE || Math.hypot(s.x, s.y) > WORLD.radius - 20) {
+      if (this.time - s.born >= SHOT.life || Math.hypot(s.x, s.y) > WORLD.radius - 20) {
         this.shatterShot(s);
         continue;
       }
