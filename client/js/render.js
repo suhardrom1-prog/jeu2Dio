@@ -263,7 +263,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   ctx.globalAlpha = drawAlpha;
 
   ctx.beginPath();
-  const N = 44;
+  const N = 32;
   for (let i = 0; i <= N; i++) {
     const a = (i / N) * Math.PI * 2;
     const rr = r * (1 + wobble(a));
@@ -280,13 +280,13 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   ctx.fill();
 
   ctx.shadowColor = `hsl(${hue},90%,60%)`;
-  ctx.shadowBlur = r * 0.28;
+  ctx.shadowBlur = Math.min(16, r * 0.28);
   ctx.strokeStyle = `hsla(${hue},95%,72%,0.95)`;
   ctx.lineWidth = Math.max(1.5, r * 0.055);
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  const ciliaN = Math.min(44, Math.floor(r / 2.5) + 12);
+  const ciliaN = Math.min(28, Math.floor(r / 3) + 8);
   ctx.strokeStyle = `hsla(${hue},90%,70%,0.55)`;
   ctx.lineWidth = Math.max(1, r * 0.03);
   ctx.beginPath();
