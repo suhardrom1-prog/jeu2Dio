@@ -115,7 +115,7 @@ export class BotManager {
           const t = (d / this.baseSpeed(bot)) * ai.diff.predict;
           bot.aim.x = prey.x + prey.vx * t;
           bot.aim.y = prey.y + prey.vy * t;
-          if (d < 320 && P.hasMod(bot, 'vitesse', 'dash') && bot.dashCd <= 0 && Math.random() < ai.diff.aggro) {
+          if (d < 320 && Math.random() < ai.diff.aggro) {
             bot.dashRequested = true;
           }
         }

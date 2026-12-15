@@ -5,15 +5,15 @@ export const BIOMES = [
   { id: 'glacier', name: 'Glacier Gelé', inner: 0.18, outer: 0.45, bg: '#0d2135', accent: '#7fd6ff', foodColor: '#bfeaff', foodValue: 2, essence: 'regen' },
   { id: 'fosse', name: 'Fosse Thermale', inner: 0.45, outer: 0.70, bg: '#33160d', accent: '#ff7a45', foodColor: '#ffb08a', foodValue: 2, essence: 'epines' },
   { id: 'recif', name: 'Récif de Corail', inner: 0.70, outer: 0.88, bg: '#0e2b28', accent: '#3ddbb8', foodColor: '#9df0dd', foodValue: 2, essence: 'camouflage' },
-  { id: 'bordure', name: 'La Bordure', inner: 0.88, outer: 1.0, bg: '#132a10', accent: '#8fe36b', foodColor: '#c8f0a8', foodValue: 1, essence: 'vitesse' },
+  { id: 'bordure', name: 'La Bordure', inner: 0.88, outer: 1.0, bg: '#132a10', accent: '#8fe36b', foodColor: '#c8f0a8', foodValue: 1, essence: 'aimant' },
 ];
 
 export const POWERS = {
-  vitesse: {
-    name: 'Vitesse', color: '#4de3ff', glyph: '»', tiers: [1, 3, 6, 10, 15],
+  aimant: {
+    name: 'Aimant', color: '#ffd76b', glyph: '◎', tiers: [1, 3, 6, 10, 15],
     modifiers: [
-      { id: 'celerite', name: 'Célérité', desc: '+6% de vitesse en plus' },
-      { id: 'dash', name: 'Impulsion', desc: 'Clic / Espace : élan brusque (2 s de recharge)' },
+      { id: 'geant', name: 'Aimant géant', desc: 'Rayon d\'attraction nettement renforcé' },
+      { id: 'compression', name: 'Compression', desc: 'La nourriture attirée vaut +50%' },
     ],
   },
   camouflage: {

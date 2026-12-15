@@ -152,8 +152,8 @@ function onMessage(msg) {
   const meEntry = state.players.get(state.youId);
   if (meEntry && meEntry.name) you.name = meEntry.name;
 
-  state.food = new Map(msg.food.map((f) => [f.id, f]));
-  state.essences = new Map(msg.essences.map((e) => [e.id, e]));
+  state.food = mergeSmoothed(state.food, msg.food);
+  state.essences = mergeSmoothed(state.essences, msg.essences);
   state.leaderboard = msg.leaderboard;
 
   for (const ev of msg.events) handleEvent(ev);
@@ -220,13 +220,6 @@ function handleEvent(ev) {
       if (ev.id === state.youId) {
         sfx.pop(0.8 + Math.random() * 0.5);
         effects.burst(ev.x, ev.y, ev.color, 4, 130, 2.5, 0.4);
-      }
-      break;
-    }
-    case 'dash': {
-      if (nearCam(ev.x, ev.y)) {
-        if (ev.id === state.youId) sfx.dash();
-        effects.ring(ev.x, ev.y, 'rgba(180,220,255,0.8)', 64, 0.35, 3);
       }
       break;
     }
@@ -305,23 +298,12 @@ function showDeath() {
   deathOverlay.classList.remove('hidden');
 }
 
-function localSpeedMultiplier() {
-  const you = state.you;
-  let m = 1;
-  const vit = you.orbs && you.orbs.find((o) => o.id === 'vitesse');
-  if (vit && vit.tier > 0) {
-    m = 1 + 0.1 * vit.tier;
-    if (vit.mods && vit.mods.includes('celerite')) m += 0.06;
-  }
-  return m;
-}
-
 function updatePrediction(dt) {
   const you = state.you;
   if (!you || !you.alive || !state.playing) return;
 
   const r = you.r;
-  const base = 235 * Math.pow(18 / r, 0.18) * localSpeedMultiplier();
+  const base = 235 * Math.pow(18 / r, 0.18);
   let dx = myAim.x - you.x, dy = myAim.y - you.y;
   const d = Math.hypot(dx, dy);
   if (d > 4) {
@@ -355,6 +337,26 @@ function smoothEntities(dt) {
     p.x += (p.tx - p.x) * k;
     p.y += (p.ty - p.y) * k;
   }
+  const kf = Math.min(1, dt * 12);
+  for (const f of state.food.values()) {
+    if (f.tx !== undefined) { f.x += (f.tx - f.x) * kf; f.y += (f.ty - f.y) * kf; }
+  }
+  for (const e of state.essences.values()) {
+    if (e.tx !== undefined) { e.x += (e.tx - e.x) * kf; e.y += (e.ty - e.y) * kf; }
+  }
+}
+
+function mergeSmoothed(prevMap, list) {
+  const m = new Map();
+  for (const item of list) {
+    const prev = prevMap.get(item.id);
+    if (prev && prev.tx !== undefined && Math.hypot(prev.tx - item.x, prev.ty - item.y) < 300) {
+      m.set(item.id, { ...item, x: prev.x, y: prev.y, tx: item.x, ty: item.y });
+    } else {
+      m.set(item.id, { ...item, x: item.x, y: item.y, tx: item.x, ty: item.y });
+    }
+  }
+  return m;
 }
 
 function updateCamera(dt) {

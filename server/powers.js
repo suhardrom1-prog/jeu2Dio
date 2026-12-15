@@ -5,12 +5,12 @@ export function tierOf(p, powerId) {
   return pw ? pw.tier : 0;
 }
 
-export function speedMult(p) {
-  const pw = p.powers.vitesse;
-  if (!pw || pw.tier === 0) return 1;
-  let m = 1 + 0.1 * pw.tier;
-  if (pw.mods.includes('celerite')) m += 0.06;
-  return m;
+export function magnetRadius(p) {
+  const pw = p.powers.aimant;
+  if (!pw || pw.tier === 0) return 0;
+  let r = 90 + 60 * pw.tier;
+  if (pw.mods.includes('geant')) r *= 1.6;
+  return r;
 }
 
 export function camoAlpha(p) {
