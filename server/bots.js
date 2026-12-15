@@ -19,6 +19,8 @@ export class BotManager {
       targetId: null,
       goal: { x: bot.x, y: bot.y },
       decideTimer: Math.random() * 1,
+      homeBiome: BIOMES[1 + Math.floor(Math.random() * 4)],
+      coreUntil: 0,
     };
   }
 
@@ -184,12 +186,44 @@ export class BotManager {
   pickFarmGoal(bot) {
     const ai = bot.ai;
     const game = this.game;
-    if (P.tierSum(bot) > 8 && Math.random() < 0.35) {
-      const p = randomPointInBiome(BIOMES[0]);
-      ai.goal = p;
+    const inCore = Math.hypot(bot.x, bot.y) < BIOMES[0].outer * WORLD.radius + 120;
+
+    if (ai.coreUntil && game.time > ai.coreUntil) {
+      ai.coreUntil = 0;
+      ai.goal = randomPointInBiome(ai.homeBiome);
+      ai.state = 'farm';
+      return;
+    }
+
+    if (P.tierSum(bot) > 12 && !inCore && !ai.coreUntil && Math.random() < 0.18) {
+      ai.goal = randomPointInBiome(BIOMES[0]);
+      ai.coreUntil = game.time + 8;
       ai.state = 'core';
       return;
     }
+
+    if (inCore && !ai.coreUntil) {
+      ai.goal = randomPointInBiome(ai.homeBiome);
+      ai.state = 'farm';
+      return;
+    }
+
+    if (Math.random() < 0.65) {
+      let best = null, bestD = 2400;
+      for (const e of game.essences.values()) {
+        const b = biomeAt(e.x, e.y);
+        if (b.id !== ai.homeBiome.id) continue;
+        const d = Math.hypot(e.x - bot.x, e.y - bot.y);
+        if (d < bestD) { best = e; bestD = d; }
+      }
+      if (best) {
+        ai.goal = { x: best.x, y: best.y };
+        return;
+      }
+      ai.goal = randomPointInBiome(ai.homeBiome);
+      return;
+    }
+
     let bestEssence = null, bestD = 1100;
     for (const e of game.essences.values()) {
       const d = Math.hypot(e.x - bot.x, e.y - bot.y);

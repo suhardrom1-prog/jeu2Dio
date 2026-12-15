@@ -392,7 +392,7 @@ function updateHud(dt) {
   const frac = Math.max(0, Math.min(1, (Math.sqrt(you.mass) - Math.sqrt(50)) / (Math.sqrt(20000) - Math.sqrt(50))));
   const massbar = document.getElementById('massbar');
   if (massbar) {
-    massbar.style.width = (150 + 150 * frac) + 'px';
+    massbar.style.width = (190 + 190 * frac) + 'px';
     document.getElementById('massbar-fill').style.width = (frac * 100) + '%';
     const tierSum = (you.orbs || []).reduce((s, o) => s + (o.tier || 0), 0);
     document.getElementById('massbar-label').textContent = `🧬 ${Math.round(you.mass)}  ·  ${tierSum} ⚡`;

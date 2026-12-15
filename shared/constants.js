@@ -55,5 +55,5 @@ export function tierFromCount(tiers, count) {
 }
 
 export function radiusFromMass(mass) {
-  return 14 + 1.05 * Math.sqrt(mass);
+  return 14 + 1.25 * Math.sqrt(mass);
 }
