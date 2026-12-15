@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, POWERS, TIERS, tierFromCount } from '/shared/constants.js';
+import { WORLD, BIOMES, POWERS, TIERS, tierFromCount, SHOT } from '/shared/constants.js';
 import { Net } from './net.js';
 import { Effects } from './effects.js';
 import { sfx } from './audio.js';
@@ -12,6 +12,7 @@ const hud = document.getElementById('hud');
 const menu = document.getElementById('menu');
 const deathOverlay = document.getElementById('death');
 const choiceOverlay = document.getElementById('choice');
+const settingsOverlay = document.getElementById('settings');
 
 const state = {
   youId: null,
@@ -67,7 +68,19 @@ addEventListener('keydown', (e) => {
     const opt = state.pending.options[idx];
     if (opt) chooseMod(opt.id);
   }
+  if (e.code === 'Escape' && state.playing && state.you && state.you.alive !== false) {
+    settingsOverlay.classList.toggle('hidden');
+  }
 });
+
+document.getElementById('resume-btn').addEventListener('click', () => {
+  settingsOverlay.classList.add('hidden');
+});
+document.getElementById('fullscreen-btn').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen();
+});
+document.getElementById('quit-btn').addEventListener('click', () => location.reload());
 
 document.querySelectorAll('.diff-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -427,6 +440,10 @@ function sendInput(dt) {
   const w = canvas.width, h = canvas.height;
   myAim.x = cam.x + (mouse.x * dpr - w / 2) / (cam.zoom * dpr);
   myAim.y = cam.y + (mouse.y * dpr - h / 2) / (cam.zoom * dpr);
+  if (firing && you && you.mass < SHOT.minMass && performance.now() - (state.shotHintAt || 0) > 1500) {
+    state.shotHintAt = performance.now();
+    effects.text(you.x, you.y - you.r - 24, `🧬 ${SHOT.minMass} requis pour tirer`, '#ffd76b', 15);
+  }
   net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued, fire: firing });
   dashQueued = false;
 }

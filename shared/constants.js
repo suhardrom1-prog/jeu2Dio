@@ -43,6 +43,8 @@ export const TIERS = ['I', 'II', 'III', 'IV', 'V'];
 
 export const BIOME_GATES = { recif: 150, fosse: 350, glacier: 700, noyau: 1500 };
 
+export const SHOT = { minMass: 70, minCost: 12, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2 };
+
 export const BIOME_MASS_CAP = { bordure: 300, recif: 480, fosse: 1000, glacier: 2100, noyau: Infinity };
 
 export const DIFFICULTIES = {
