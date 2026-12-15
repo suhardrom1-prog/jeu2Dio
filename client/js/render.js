@@ -186,7 +186,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe) {
   ctx.fill();
 
   ctx.shadowColor = `hsl(${hue},90%,60%)`;
-  ctx.shadowBlur = r * 0.45;
+  ctx.shadowBlur = r * 0.28;
   ctx.strokeStyle = `hsla(${hue},95%,72%,0.95)`;
   ctx.lineWidth = Math.max(1.5, r * 0.055);
   ctx.stroke();
@@ -248,7 +248,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe) {
 
   ctx.globalAlpha = 1;
 
-  const orbs = e.orbs || [];
+  const orbs = isMe ? [] : (e.orbs || []);
   orbs.forEach((orb, idx) => {
     const def = POWERS[orb.id];
     if (!def) return;
@@ -313,10 +313,12 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.beginPath();
     ctx.arc(f.x, f.y + bob, f.r, 0, Math.PI * 2);
     ctx.fillStyle = f.color;
-    ctx.shadowColor = f.color;
-    ctx.shadowBlur = 6;
     ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.25;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y + bob, f.r * 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
   for (const e of state.essences.values()) {
@@ -374,10 +376,7 @@ function drawEffects(ctx, effects, zoom, t) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
     ctx.fillStyle = p.color;
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 8;
     ctx.fill();
-    ctx.shadowBlur = 0;
   }
   ctx.globalAlpha = 1;
 

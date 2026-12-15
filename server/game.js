@@ -6,7 +6,7 @@ import { BotManager } from './bots.js';
 const FOOD_TARGET = 900;
 const ESSENCE_TARGET = 55;
 const TICK_MS = 33;
-const SNAP_MS = 50;
+const SNAP_MS = 33;
 const MASS_CAP = 25000;
 const EAT_RATIO = 1.25;
 
@@ -119,7 +119,7 @@ export class Game {
 
   baseSpeed(p) {
     const r = radiusFromMass(p.mass);
-    return 300 * Math.pow(18 / r, 0.18);
+    return 235 * Math.pow(18 / r, 0.18);
   }
 
   tick(dt) {
@@ -219,7 +219,7 @@ export class Game {
       const r = radiusFromMass(p.mass);
       for (const e of this.essences.values()) {
         const dx = e.x - p.x, dy = e.y - p.y;
-        if (dx * dx + dy * dy < (r + 14) * (r + 14)) {
+        if (dx * dx + dy * dy < (r + 22) * (r + 22)) {
           this.essences.delete(e.id);
           P.addProgress(p, e.power, e.potency, this, p);
           this.pushEvent({

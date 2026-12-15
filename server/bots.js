@@ -8,7 +8,7 @@ export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 12;
+    this.desired = 18;
     this.trickleTimer = 0;
   }
 
@@ -136,7 +136,7 @@ export class BotManager {
 
   baseSpeed(p) {
     const r = radiusFromMass(p.mass);
-    return 300 * Math.pow(18 / r, 0.18);
+    return 235 * Math.pow(18 / r, 0.18);
   }
 
   decide(bot, organisms) {
