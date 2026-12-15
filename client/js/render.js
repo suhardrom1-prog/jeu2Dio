@@ -598,6 +598,17 @@ export function drawMinimap(ctx, state) {
     ctx.setLineDash([]);
   }
 
+  ctx.fillStyle = 'rgba(255,70,90,0.9)';
+  ctx.shadowColor = 'rgba(255,70,90,0.9)';
+  ctx.shadowBlur = 4;
+  for (const pl of state.players.values()) {
+    if (pl.id === state.youId || pl.alive === false) continue;
+    ctx.beginPath();
+    ctx.arc(c + pl.x * scale, c + pl.y * scale, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+
   const you = state.you;
   if (you && you.alive !== false) {
     ctx.beginPath();
