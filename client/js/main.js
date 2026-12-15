@@ -48,8 +48,10 @@ function resize() {
   canvas.height = innerHeight * dpr;
   canvas.style.width = innerWidth + 'px';
   canvas.style.height = innerHeight + 'px';
-  minimap.width = 170 * dpr;
-  minimap.height = 170 * dpr;
+  minimap.width = 230 * dpr;
+  minimap.height = 230 * dpr;
+  minimap.style.width = '230px';
+  minimap.style.height = '230px';
 }
 addEventListener('resize', resize);
 resize();
@@ -146,6 +148,7 @@ function onMessage(msg) {
       e.eye = you.eye || pl.eye;
     } else {
       e.x = pl.x; e.y = pl.y;
+      e.tx = pl.x; e.ty = pl.y;
     }
     state.players.set(pl.id, e);
   }
@@ -350,7 +353,7 @@ function updatePrediction(dt) {
 function smoothEntities(dt) {
   const k = Math.min(1, dt * 14);
   for (const p of state.players.values()) {
-    if (p.id === state.youId) continue;
+    if (p.id === state.youId || p.tx === undefined) continue;
     p.x += (p.tx - p.x) * k;
     p.y += (p.ty - p.y) * k;
   }
