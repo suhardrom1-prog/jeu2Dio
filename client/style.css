@@ -299,3 +299,35 @@ h2 { margin-bottom: 12px; }
   font-size: 12px;
   color: #6a7299;
 }
+.gfx-label {
+  margin-top: 16px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #8f9ac4;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.gfx-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.gfx-btn {
+  flex: 1;
+  padding: 9px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(120, 140, 255, 0.3);
+  background: rgba(20, 26, 48, 0.7);
+  color: #aab4dc;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.gfx-btn:hover { border-color: #6ea8ff; color: #fff; }
+.gfx-btn.selected {
+  border-color: #4de3ff;
+  color: #4de3ff;
+  background: rgba(77, 227, 255, 0.08);
+  box-shadow: 0 0 12px rgba(77, 227, 255, 0.25);
+}

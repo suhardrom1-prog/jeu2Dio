@@ -12,10 +12,16 @@ export class Effects {
     this.slowmoTimer = 0;
     this.flash = 0;
     this.flashColor = '#ffffff';
+    this.fxScale = 1;
+  }
+
+  setFxScale(s) {
+    this.fxScale = s;
   }
 
   burst(x, y, color, count = 14, speed = 220, size = 3.5, life = 0.6) {
-    for (let i = 0; i < count; i++) {
+    const n = Math.max(1, Math.round(count * this.fxScale));
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = speed * (0.3 + Math.random() * 0.9);
       this.particles.push({
@@ -35,7 +41,8 @@ export class Effects {
   }
 
   fragments(x, y, r, hue, count = 10) {
-    for (let i = 0; i < count; i++) {
+    const n = Math.max(1, Math.round(count * this.fxScale));
+    for (let i = 0; i < n; i++) {
       const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
       const v = 160 + Math.random() * 260;
       this.fragments.push({
