@@ -460,9 +460,15 @@ export class Game {
 
   visibleList(me) {
     const list = [];
+    const FAR = 2400;
     for (const p of this.players.values()) {
       if (!p.alive) continue;
       const isMe = p.id === me.id;
+      const dx = p.x - me.x, dy = p.y - me.y;
+      if (!isMe && dx * dx + dy * dy > FAR * FAR) {
+        list.push({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), far: true });
+        continue;
+      }
       const alpha = isMe ? 1 : P.effectiveAlpha(p);
       const orbs = [];
       for (const powerId of Object.keys(POWERS)) {

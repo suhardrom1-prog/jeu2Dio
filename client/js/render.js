@@ -515,6 +515,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
   const cone = state.you ? { x: state.you.x, y: state.you.y, angle: state.you.eye || 0 } : null;
   if (state.you && state.you.alive !== false) drawVisionCone(ctx, state.you, zoom);
   for (const p of list) {
+    if (p.far) continue;
     drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0, cone);
   }
 
