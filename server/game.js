@@ -6,7 +6,7 @@ import { BotManager } from './bots.js';
 const FOOD_TARGET = 3840;
 const ESSENCE_TARGET = 160;
 const TICK_MS = 33;
-const SNAP_MS = 33;
+const SNAP_MS = 50;
 const MASS_CAP = 25000;
 const EAT_RATIO = 1.25;
 
@@ -133,7 +133,7 @@ export class Game {
 
   baseSpeed(p) {
     const r = radiusFromMass(p.mass);
-    return 235 * Math.pow(18 / r, 0.18);
+    return 190 * Math.pow(18 / r, 0.18);
   }
 
   tick(dt) {

@@ -226,7 +226,7 @@ export class BotManager {
 
   baseSpeed(p) {
     const r = radiusFromMass(p.mass);
-    return 235 * Math.pow(18 / r, 0.18);
+    return 190 * Math.pow(18 / r, 0.18);
   }
 
   decide(bot, organisms) {
