@@ -1,4 +1,4 @@
-export const WORLD = { radius: 4200 };
+export const WORLD = { radius: 5800 };
 
 export const BIOMES = [
   { id: 'noyau', name: 'Le Noyau', inner: 0.0, outer: 0.18, bg: '#2b0f33', accent: '#ff5ce1', foodColor: '#ff9df0', foodValue: 8, essence: 'any' },

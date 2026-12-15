@@ -3,8 +3,8 @@ import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssen
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
 
-const FOOD_TARGET = 900;
-const ESSENCE_TARGET = 55;
+const FOOD_TARGET = 1300;
+const ESSENCE_TARGET = 75;
 const TICK_MS = 33;
 const SNAP_MS = 33;
 const MASS_CAP = 25000;
@@ -200,7 +200,7 @@ export class Game {
       if (!mr) continue;
       const r = radiusFromMass(p.mass);
       const pullR = mr + r;
-      const pullSpeed = 340 + 70 * P.tierOf(p, 'aimant');
+      const pullSpeed = 230 + 35 * P.tierOf(p, 'aimant');
       const pull2 = pullR * pullR;
       const stop2 = (r * 0.6) * (r * 0.6);
       for (const f of this.food.values()) {
@@ -217,7 +217,7 @@ export class Game {
         const d2 = dx * dx + dy * dy;
         if (d2 > pull2 || d2 < stop2) continue;
         const d = Math.sqrt(d2);
-        const k = Math.min(1, (pullSpeed * 0.012) / d);
+        const k = Math.min(1, (pullSpeed * 0.010) / d);
         e.x += dx * k;
         e.y += dy * k;
       }
@@ -266,11 +266,11 @@ export class Game {
       return;
     }
     let gain = victim.mass * 0.55;
-    if (P.hasMod(killer, 'camouflage', 'predateur') && P.camoAlpha(killer) < 0.5) gain *= 1.4;
+    if (P.hasMod(killer, 'camouflage', 'predateur') && P.effectiveAlpha(killer) < 0.5) gain *= 1.4;
     const refl = P.reflect(victim);
     if (refl > 0) {
       killer.mass = Math.max(50, killer.mass - gain * refl);
-      this.pushEvent({ type: 'spikes', id: victim.id, x: victim.x, y: victim.y, hue: victim.hue });
+      this.pushEvent({ type: 'spikes', id: victim.id, killerId: killer.id, x: victim.x, y: victim.y, hue: victim.hue });
     }
     if (P.hasMod(victim, 'epines', 'venin')) {
       killer.poison += 2 + P.tierOf(victim, 'epines');
@@ -330,10 +330,10 @@ export class Game {
     for (const p of this.players.values()) {
       if (!p.alive) continue;
       const isMe = p.id === me.id;
-      const alpha = isMe ? 1 : P.camoAlpha(p);
+      const alpha = isMe ? 1 : P.effectiveAlpha(p);
       if (!isMe) {
         const d = Math.hypot(p.x - me.x, p.y - me.y);
-        if (alpha < 0.25 && d > 650) continue;
+        if (alpha < 0.32 && d > 450) continue;
       }
       const orbs = [];
       for (const powerId of Object.keys(POWERS)) {
@@ -374,7 +374,7 @@ export class Game {
         id: me.id, x: me.x, y: me.y, vx: me.vx, vy: me.vy,
         r: Math.round(radiusFromMass(me.mass) * 10) / 10,
         mass: Math.round(me.mass), hue: me.hue, alive: me.alive,
-        dashCd: me.dashCd, shieldCd: me.shieldCd, poison: me.poison > 0,
+        dashCd: me.dashCd, shieldCd: me.shieldCd, poison: Math.round(me.poison * 10) / 10,
         kills: me.kills, peak: Math.round(me.peakMass),
         survived: Math.round(me.alive ? this.time - me.joinedAt : me.survivedAt - me.joinedAt || 0),
         orbs: Object.keys(POWERS).map((id) => ({ id, ...me.powers[id] })),

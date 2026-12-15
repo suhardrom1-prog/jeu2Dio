@@ -154,6 +154,10 @@ button.secondary:hover { color: #fff; border-color: #b06bff; }
   box-shadow: 0 0 14px rgba(255, 40, 70, 0.55);
   animation: danger-pulse 0.7s infinite;
 }
+#massbar.poison {
+  border-color: rgba(120, 255, 140, 0.9);
+  box-shadow: 0 0 14px rgba(90, 255, 110, 0.55);
+}
 @keyframes danger-pulse {
   0%, 100% { box-shadow: 0 0 8px rgba(255, 40, 70, 0.4); }
   50% { box-shadow: 0 0 20px rgba(255, 40, 70, 0.85); }

@@ -8,8 +8,8 @@ export function tierOf(p, powerId) {
 export function magnetRadius(p) {
   const pw = p.powers.aimant;
   if (!pw || pw.tier === 0) return 0;
-  let r = 90 + 60 * pw.tier;
-  if (pw.mods.includes('geant')) r *= 1.6;
+  let r = 60 + 28 * pw.tier;
+  if (pw.mods.includes('geant')) r *= 1.35;
   return r;
 }
 
@@ -18,7 +18,13 @@ export function camoAlpha(p) {
   if (!pw || pw.tier === 0) return 1;
   let a = 1 - 0.16 * pw.tier;
   if (pw.mods.includes('ombre')) a -= 0.1;
-  return Math.max(0.12, a);
+  return Math.max(0.3, a);
+}
+
+export function effectiveAlpha(p) {
+  let a = camoAlpha(p);
+  if (a < 0.6 && magnetRadius(p) > 0) a = 0.6;
+  return a;
 }
 
 export function reflect(p) {
