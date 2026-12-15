@@ -365,10 +365,6 @@ export class Game {
       if (!p.alive) continue;
       const isMe = p.id === me.id;
       const alpha = isMe ? 1 : P.effectiveAlpha(p);
-      if (!isMe) {
-        const d = Math.hypot(p.x - me.x, p.y - me.y);
-        if (alpha < 0.32 && d > 900) continue;
-      }
       const orbs = [];
       for (const powerId of Object.keys(POWERS)) {
         const pw = p.powers[powerId];

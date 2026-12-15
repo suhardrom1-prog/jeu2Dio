@@ -8,19 +8,21 @@ export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 24;
+    this.desired = 80;
     this.trickleTimer = 0;
   }
 
   register(bot) {
+    const personalityPool = ['aimant', 'aimant', 'epines', 'epines', 'regen', 'regen', 'camouflage', 'camouflage'];
     bot.ai = {
       diff: DIFFICULTIES[this.difficulty],
       state: 'farm',
       targetId: null,
       goal: { x: bot.x, y: bot.y },
       decideTimer: Math.random() * 1,
-      homeBiome: BIOMES[1 + Math.floor(Math.random() * 4)],
+      homeBiome: Math.random() < 0.4 ? BIOMES[4] : BIOMES[1 + Math.floor(Math.random() * 4)],
       coreUntil: 0,
+      power: personalityPool[Math.floor(Math.random() * personalityPool.length)],
     };
   }
 
@@ -88,9 +90,7 @@ export class BotManager {
       for (const bot of game.players.values()) {
         if (!bot.isBot || !bot.alive || !bot.ai) continue;
         if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
-          const pool = Object.keys(POWERS);
-          const powerId = pool[Math.floor(Math.random() * pool.length)];
-          P.addProgress(bot, powerId, 1, null, bot);
+          P.addProgress(bot, bot.ai.power, 1, null, bot);
         }
         const refMass = human ? human.mass : 300;
         const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);

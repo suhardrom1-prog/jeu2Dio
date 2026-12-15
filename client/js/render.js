@@ -174,7 +174,7 @@ function drawDecor(ctx, d, t, zoom) {
 function drawVisionCone(ctx, you, zoom) {
   const a = you.eye || 0;
   const half = 25 * Math.PI / 180;
-  const len = 1100;
+  const len = 1400;
   const g = ctx.createRadialGradient(you.x, you.y, 20, you.x, you.y, len);
   g.addColorStop(0, 'rgba(200,230,255,0.11)');
   g.addColorStop(1, 'rgba(200,230,255,0)');
@@ -201,7 +201,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
     const distE = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
     const diff = Math.atan2(Math.sin(ang - cone.angle), Math.cos(ang - cone.angle));
-    if (Math.abs(diff) < 25 * Math.PI / 180 && distE < 1100) {
+    if (Math.abs(diff) < 25 * Math.PI / 180 && distE < 1400) {
       drawAlpha = Math.max(camo, 0.85);
     } else if (distE < 280) {
       drawAlpha = Math.max(0.08, camo * 0.3);
