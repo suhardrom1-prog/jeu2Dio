@@ -2,6 +2,15 @@ import { WORLD, BIOMES, BIOME_GATES, POWERS, TIERS, radiusFromMass } from '../..
 import { mulberry32 } from './effects.js';
 
 let decor = null;
+let GFX = 'normal';
+
+export function setGfx(g) {
+  GFX = g === 'perf' || g === 'ultra' ? g : 'normal';
+}
+
+function gfxMul() {
+  return GFX === 'perf' ? 0 : GFX === 'ultra' ? 1.6 : 1;
+}
 
 function buildDecor() {
   decor = [];
@@ -95,7 +104,7 @@ function drawBackground(ctx, cam, zoom, t, youMass = 0) {
       ctx.strokeStyle = 'rgba(255,110,135,0.85)';
       ctx.lineWidth = 7 / zoom;
       ctx.shadowColor = 'rgba(255,90,120,0.9)';
-      ctx.shadowBlur = 22;
+      ctx.shadowBlur = 22 * gfxMul();
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(0, 0, rr - 9 / zoom, 0, Math.PI * 2);
@@ -103,7 +112,7 @@ function drawBackground(ctx, cam, zoom, t, youMass = 0) {
       ctx.lineDashOffset = t * 30 / zoom;
       ctx.strokeStyle = 'rgba(255,150,170,0.45)';
       ctx.lineWidth = 3 / zoom;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 * gfxMul();
       ctx.stroke();
       ctx.shadowBlur = 0;
     } else {
@@ -120,7 +129,7 @@ function drawBackground(ctx, cam, zoom, t, youMass = 0) {
       ctx.textAlign = 'center';
       ctx.fillStyle = locked ? 'rgba(255,120,140,0.95)' : 'rgba(255,255,255,0.45)';
       ctx.shadowColor = 'rgba(0,0,0,0.8)';
-      ctx.shadowBlur = 5;
+      ctx.shadowBlur = 5 * gfxMul();
       ctx.fillText(`🔒 ${gate}`, 0, ly + 22 / zoom);
       ctx.shadowBlur = 0;
     }
@@ -131,7 +140,7 @@ function drawBackground(ctx, cam, zoom, t, youMass = 0) {
   ctx.strokeStyle = 'rgba(140,160,255,0.5)';
   ctx.lineWidth = 8 / zoom;
   ctx.shadowColor = 'rgba(120,140,255,0.8)';
-  ctx.shadowBlur = 30;
+  ctx.shadowBlur = 30 * gfxMul();
   ctx.stroke();
   ctx.shadowBlur = 0;
 
@@ -263,7 +272,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   ctx.globalAlpha = drawAlpha;
 
   ctx.beginPath();
-  const N = 32;
+  const N = GFX === 'perf' ? 20 : GFX === 'ultra' ? 48 : 32;
   for (let i = 0; i <= N; i++) {
     const a = (i / N) * Math.PI * 2;
     const rr = r * (1 + wobble(a));
@@ -280,25 +289,27 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   ctx.fill();
 
   ctx.shadowColor = `hsl(${hue},90%,60%)`;
-  ctx.shadowBlur = Math.min(16, r * 0.28);
+  ctx.shadowBlur = Math.min(16, r * 0.28) * gfxMul();
   ctx.strokeStyle = `hsla(${hue},95%,72%,0.95)`;
   ctx.lineWidth = Math.max(1.5, r * 0.055);
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  const ciliaN = Math.min(28, Math.floor(r / 3) + 8);
-  ctx.strokeStyle = `hsla(${hue},90%,70%,0.55)`;
-  ctx.lineWidth = Math.max(1, r * 0.03);
-  ctx.beginPath();
-  for (let i = 0; i < ciliaN; i++) {
-    const a = (i / ciliaN) * Math.PI * 2;
-    const base = r * (1 + wobble(a));
-    const wig = Math.sin(a * 5 - t * 6 + e.seed) * r * 0.09;
-    const len = r * 0.13 + 2;
-    ctx.moveTo(Math.cos(a) * base, Math.sin(a) * base);
-    ctx.lineTo(Math.cos(a) * (base + len) + Math.cos(a + 1.57) * wig, Math.sin(a) * (base + len) + Math.sin(a + 1.57) * wig);
+  const ciliaN = GFX === 'perf' ? 0 : GFX === 'ultra' ? Math.min(40, Math.floor(r / 2.5) + 12) : Math.min(28, Math.floor(r / 3) + 8);
+  if (ciliaN > 0) {
+    ctx.strokeStyle = `hsla(${hue},90%,70%,0.55)`;
+    ctx.lineWidth = Math.max(1, r * 0.03);
+    ctx.beginPath();
+    for (let i = 0; i < ciliaN; i++) {
+      const a = (i / ciliaN) * Math.PI * 2;
+      const base = r * (1 + wobble(a));
+      const wig = Math.sin(a * 5 - t * 6 + e.seed) * r * 0.09;
+      const len = r * 0.13 + 2;
+      ctx.moveTo(Math.cos(a) * base, Math.sin(a) * base);
+      ctx.lineTo(Math.cos(a) * (base + len) + Math.cos(a + 1.57) * wig, Math.sin(a) * (base + len) + Math.sin(a + 1.57) * wig);
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
 
   const f = 3 + sp / 70;
   const pulse = 1 + 0.12 * Math.sin(t * f + e.seed);
@@ -351,7 +362,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
     const size = 3.5 + orb.tier * 1.4;
     const ox = Math.cos(oa) * orbR, oy = Math.sin(oa) * orbR;
     ctx.shadowColor = def.color;
-    ctx.shadowBlur = size * 2.4;
+    ctx.shadowBlur = size * 2.4 * gfxMul();
     ctx.beginPath();
     ctx.arc(ox, oy, size, 0, Math.PI * 2);
     ctx.fillStyle = def.color;
@@ -374,7 +385,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
   ctx.shadowColor = 'rgba(0,0,0,0.8)';
-  ctx.shadowBlur = 4;
+  ctx.shadowBlur = 4 * gfxMul();
   ctx.fillText(e.name, 0, r + 14 + fs * 0.4 + 14 / zoom);
   ctx.fillStyle = 'rgba(200,210,240,0.65)';
   ctx.font = `${fs * 0.82}px 'Segoe UI', sans-serif`;
@@ -408,11 +419,13 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.arc(f.x, f.y + bob, f.r, 0, Math.PI * 2);
     ctx.fillStyle = f.color;
     ctx.fill();
-    ctx.globalAlpha = 0.25;
-    ctx.beginPath();
-    ctx.arc(f.x, f.y + bob, f.r * 1.7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+    if (GFX !== 'perf') {
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y + bob, f.r * 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
 
   for (const e of state.essences.values()) {
@@ -424,7 +437,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.save();
     ctx.translate(e.x, e.y + bob);
     ctx.shadowColor = def.color;
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 18 * gfxMul();
     ctx.beginPath();
     ctx.arc(0, 0, s, 0, Math.PI * 2);
     ctx.fillStyle = def.color;
@@ -506,7 +519,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.beginPath();
     ctx.arc(s.x, s.y, s.r * pulse, 0, Math.PI * 2);
     ctx.shadowColor = `hsl(${s.hue},85%,65%)`;
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 14 * gfxMul();
     ctx.fill();
     ctx.shadowBlur = 0;
   }
@@ -569,7 +582,7 @@ function drawEffects(ctx, effects, zoom, t) {
     ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
     ctx.fillStyle = s.color;
     ctx.shadowColor = s.color;
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = 16 * gfxMul();
     ctx.fill();
     ctx.shadowBlur = 0;
   }
@@ -582,7 +595,7 @@ function drawEffects(ctx, effects, zoom, t) {
     ctx.font = `700 ${tx.size * (fs / 15)}px 'Segoe UI', sans-serif`;
     ctx.fillStyle = tx.color;
     ctx.shadowColor = 'rgba(0,0,0,0.7)';
-    ctx.shadowBlur = 5;
+    ctx.shadowBlur = 5 * gfxMul();
     ctx.fillText(tx.str, tx.x, tx.y);
     ctx.shadowBlur = 0;
   }
@@ -636,7 +649,7 @@ export function drawMinimap(ctx, state) {
 
   ctx.fillStyle = 'rgba(255,70,90,0.9)';
   ctx.shadowColor = 'rgba(255,70,90,0.9)';
-  ctx.shadowBlur = 4;
+  ctx.shadowBlur = 4 * gfxMul();
   for (const pl of state.players.values()) {
     if (pl.id === state.youId || pl.alive === false) continue;
     ctx.beginPath();
@@ -651,7 +664,7 @@ export function drawMinimap(ctx, state) {
     ctx.arc(c + you.x * scale, c + you.y * scale, 4, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#4de3ff';
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 8 * gfxMul();
     ctx.fill();
     ctx.shadowBlur = 0;
   }

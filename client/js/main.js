@@ -2,7 +2,7 @@ import { WORLD, BIOMES, POWERS, TIERS, tierFromCount, SHOT } from '/shared/const
 import { Net } from './net.js';
 import { Effects } from './effects.js';
 import { sfx } from './audio.js';
-import { drawWorld, drawMinimap } from './render.js';
+import { drawWorld, drawMinimap, setGfx } from './render.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -81,6 +81,23 @@ document.getElementById('fullscreen-btn').addEventListener('click', () => {
   else document.documentElement.requestFullscreen();
 });
 document.getElementById('quit-btn').addEventListener('click', () => location.reload());
+
+const GFX_KEY = 'symbiose-gfx';
+let graphics = 'normal';
+try { graphics = localStorage.getItem(GFX_KEY) || 'normal'; } catch {}
+setGfx(graphics);
+const applyFxScale = () => effects.setFxScale(graphics === 'perf' ? 0.5 : graphics === 'ultra' ? 1.6 : 1);
+applyFxScale();
+document.querySelectorAll('.gfx-btn').forEach((btn) => {
+  btn.classList.toggle('selected', btn.dataset.gfx === graphics);
+  btn.addEventListener('click', () => {
+    graphics = btn.dataset.gfx;
+    try { localStorage.setItem(GFX_KEY, graphics); } catch {}
+    setGfx(graphics);
+    applyFxScale();
+    document.querySelectorAll('.gfx-btn').forEach((b) => b.classList.toggle('selected', b === btn));
+  });
+});
 
 document.querySelectorAll('.diff-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
