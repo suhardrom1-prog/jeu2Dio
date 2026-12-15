@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, POWERS, TIERS, radiusFromMass } from '../../shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, TIERS, radiusFromMass } from '../../shared/constants.js';
 import { mulberry32 } from './effects.js';
 
 let decor = null;
@@ -22,7 +22,7 @@ function buildDecor() {
   }
 }
 
-function drawBackground(ctx, cam, zoom, t) {
+function drawBackground(ctx, cam, zoom, t, youMass = 0) {
   const w = ctx.canvas.width, h = ctx.canvas.height;
   ctx.fillStyle = '#04050b';
   ctx.fillRect(0, 0, w, h);
@@ -80,6 +80,31 @@ function drawBackground(ctx, cam, zoom, t) {
   for (const d of decor) {
     if (d.x < viewL - 150 || d.x > viewR + 150 || d.y < viewT - 150 || d.y > viewB + 150) continue;
     drawDecor(ctx, d, t, zoom);
+  }
+
+  for (const [bid, gate] of Object.entries(BIOME_GATES)) {
+    const b = BIOMES.find((x) => x.id === bid);
+    if (!b || b.inner === 0) continue;
+    const rr = b.inner * WORLD.radius;
+    const locked = youMass < gate;
+    ctx.beginPath();
+    ctx.arc(0, 0, rr, 0, Math.PI * 2);
+    ctx.setLineDash([18 / zoom, 14 / zoom]);
+    ctx.strokeStyle = locked ? 'rgba(255,90,110,0.55)' : 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 3 / zoom;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const ly = -rr;
+    if (ly > viewT - 80 && ly < viewB + 80) {
+      const fs = Math.max(13, 16 / zoom);
+      ctx.font = `700 ${fs}px 'Segoe UI', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = locked ? 'rgba(255,120,140,0.95)' : 'rgba(255,255,255,0.45)';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 5;
+      ctx.fillText(`🔒 ${gate}`, 0, ly + 22 / zoom);
+      ctx.shadowBlur = 0;
+    }
   }
 
   ctx.beginPath();
@@ -146,10 +171,44 @@ function drawDecor(ctx, d, t, zoom) {
   }
 }
 
-export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
+function drawVisionCone(ctx, you, zoom) {
+  const a = you.eye || 0;
+  const half = 25 * Math.PI / 180;
+  const len = 1100;
+  const g = ctx.createRadialGradient(you.x, you.y, 20, you.x, you.y, len);
+  g.addColorStop(0, 'rgba(200,230,255,0.11)');
+  g.addColorStop(1, 'rgba(200,230,255,0)');
+  ctx.beginPath();
+  ctx.moveTo(you.x, you.y);
+  ctx.arc(you.x, you.y, len, a - half, a + half);
+  ctx.closePath();
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(200,230,255,0.14)';
+  ctx.lineWidth = 1.5 / zoom;
+  ctx.stroke();
+}
+
+export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   const r = e.r;
   const camo = e.camo !== undefined ? e.camo : 1;
   if (camo < 0.12) return;
+
+  let drawAlpha = camo;
+  if (!isMe && camo < 0.95) {
+    if (!cone) return;
+    const dx = e.x - cone.x, dy = e.y - cone.y;
+    const distE = Math.hypot(dx, dy);
+    const ang = Math.atan2(dy, dx);
+    const diff = Math.atan2(Math.sin(ang - cone.angle), Math.cos(ang - cone.angle));
+    if (Math.abs(diff) < 25 * Math.PI / 180 && distE < 1100) {
+      drawAlpha = Math.max(camo, 0.85);
+    } else if (distE < 280) {
+      drawAlpha = Math.max(0.08, camo * 0.3);
+    } else {
+      return;
+    }
+  }
 
   ctx.save();
   ctx.translate(e.x, e.y);
@@ -182,7 +241,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
     0.055 * Math.sin(3 * a + e.seed * 7 + t * 2.2) +
     0.032 * Math.sin(7 * a - e.seed * 3 - t * 3.4);
 
-  ctx.globalAlpha = camo;
+  ctx.globalAlpha = drawAlpha;
 
   ctx.beginPath();
   const N = 44;
@@ -277,14 +336,14 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
     ctx.beginPath();
     ctx.arc(ox, oy, size, 0, Math.PI * 2);
     ctx.fillStyle = def.color;
-    ctx.globalAlpha = Math.max(0.5, camo);
+    ctx.globalAlpha = Math.max(0.5, drawAlpha);
     ctx.fill();
     ctx.shadowBlur = 0;
     if (orb.tier >= 2) {
       ctx.beginPath();
       ctx.arc(ox, oy, size + 3.5, 0, Math.PI * 2 * (orb.tier / 5));
       ctx.strokeStyle = def.color;
-      ctx.globalAlpha = 0.6 * camo;
+      ctx.globalAlpha = 0.6 * drawAlpha;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -316,7 +375,7 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
 
 export function drawWorld(ctx, state, cam, effects, t) {
   const zoom = cam.zoom;
-  drawBackground(ctx, cam, zoom, t);
+  drawBackground(ctx, cam, zoom, t, state.you ? state.you.mass : 0);
 
   const w = ctx.canvas.width, h = ctx.canvas.height;
   ctx.save();
@@ -367,12 +426,61 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.textBaseline = 'middle';
     ctx.fillText(def.glyph, 0, 1);
     ctx.textBaseline = 'alphabetic';
+
+    if (e.power === 'aimant') {
+      for (let i = 0; i < 3; i++) {
+        const aa = t * 2.6 + i * 2.09;
+        const rr2 = 16 - ((t * 26 + i * 9) % 10);
+        ctx.beginPath();
+        ctx.arc(Math.cos(aa) * rr2, Math.sin(aa) * rr2, 1.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,215,107,0.85)';
+        ctx.fill();
+      }
+    } else if (e.power === 'camouflage') {
+      for (let i = 0; i < 3; i++) {
+        const aa = t * 0.8 + i * 2.1;
+        const rr2 = 13 + 3 * Math.sin(t * 1.3 + i * 2);
+        ctx.beginPath();
+        ctx.arc(Math.cos(aa) * rr2, Math.sin(aa) * rr2, 6.5 - i, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(205,205,225,${(0.17 - i * 0.04).toFixed(2)})`;
+        ctx.fill();
+      }
+    } else if (e.power === 'epines') {
+      for (let i = 0; i < 6; i++) {
+        const aa = (i / 6) * Math.PI * 2 + t * 0.8;
+        const len2 = s + 5 + 2.5 * Math.sin(t * 4 + i);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(aa + 0.45) * (s + 1), Math.sin(aa + 0.45) * (s + 1));
+        ctx.lineTo(Math.cos(aa) * len2, Math.sin(aa) * len2);
+        ctx.lineTo(Math.cos(aa - 0.45) * (s + 1), Math.sin(aa - 0.45) * (s + 1));
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255,138,61,0.9)';
+        ctx.fill();
+      }
+    } else if (e.power === 'regen') {
+      const ph = (t % 1.2) / 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, s + 3 + ph * 13, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(77,255,158,${(0.55 * (1 - ph)).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(77,255,158,0.9)';
+      for (let i = 0; i < 2; i++) {
+        const aa = t * 1.5 + i * Math.PI;
+        ctx.beginPath();
+        ctx.arc(Math.cos(aa) * (s + 7), Math.sin(aa) * (s + 7), 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     ctx.restore();
   }
 
   const list = [...state.players.values()].sort((a, b) => a.r - b.r);
+  const cone = state.you ? { x: state.you.x, y: state.you.y, angle: state.you.eye || 0 } : null;
+  if (state.you && state.you.alive !== false) drawVisionCone(ctx, state.you, zoom);
   for (const p of list) {
-    drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0);
+    drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0, cone);
   }
 
   drawEffects(ctx, effects, zoom, t);
@@ -476,6 +584,19 @@ export function drawMinimap(ctx, state) {
   ctx.arc(c, c, WORLD.radius * scale, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(140,160,255,0.6)';
   ctx.stroke();
+
+  for (const [bid, gate] of Object.entries(BIOME_GATES)) {
+    const b = BIOMES.find((x) => x.id === bid);
+    if (!b) continue;
+    const rr = b.inner * WORLD.radius * scale;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath();
+    ctx.arc(c, c, rr, 0, Math.PI * 2);
+    ctx.strokeStyle = (state.you && state.you.mass >= gate) ? 'rgba(255,255,255,0.22)' : 'rgba(255,90,110,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   const you = state.you;
   if (you && you.alive !== false) {

@@ -41,6 +41,8 @@ export const POWERS = {
 
 export const TIERS = ['I', 'II', 'III', 'IV', 'V'];
 
+export const BIOME_GATES = { recif: 150, fosse: 350, glacier: 700, noyau: 1500 };
+
 export const DIFFICULTIES = {
   facile: { label: 'Facile', react: 1.3, aggro: 0.25, predict: 0.0, dodge: 0.15, scale: 0.55 },
   normal: { label: 'Normal', react: 0.8, aggro: 0.45, predict: 0.35, dodge: 0.4, scale: 0.8 },

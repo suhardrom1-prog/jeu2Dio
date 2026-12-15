@@ -184,6 +184,7 @@ function handleEvent(ev) {
         effects.doFlash('#ffffff', 0.16);
         sfx.boom();
         effects.text(ev.x, ev.y, 'ABSORBÉ ! +' + ev.mass, '#ffd76b', 22);
+        showKillFeed(ev.victimName, ev.mass);
       } else if (ev.victimId === state.youId) {
         myKillerName = ev.killerName;
         effects.addShake(10);
@@ -245,6 +246,14 @@ function handleEvent(ev) {
       if (ev.id === state.youId && state.you) {
         effects.text(state.you.x, state.you.y - state.you.r - 40, '☠ Empoisonné !', '#7dff7d', 18);
         effects.doFlash('#7dff7d', 0.12);
+      }
+      break;
+    }
+    case 'gate': {
+      if (ev.id === state.youId && state.you) {
+        effects.addShake(5);
+        effects.doFlash('#ff5c5c', 0.1);
+        effects.text(state.you.x, state.you.y - state.you.r - 30, `🔒 Zone verrouillée — masse ${ev.req} requise`, '#ff7a8a', 17);
       }
       break;
     }
@@ -456,6 +465,17 @@ function updateHud(dt) {
     clearTimeout(banner._t);
     banner._t = setTimeout(() => banner.classList.remove('show'), 3500);
   }
+}
+
+let killFeedTimer = null;
+
+function showKillFeed(victimName, mass) {
+  const el = document.getElementById('kill-feed');
+  if (!el) return;
+  el.textContent = `🧬 Tu as absorbé ${escapeHtml(victimName || 'un organisme')} (+${mass} masse)`;
+  el.classList.add('show');
+  clearTimeout(killFeedTimer);
+  killFeedTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
 let vignetteLevel = 0;

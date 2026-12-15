@@ -170,6 +170,22 @@ button.secondary:hover { color: #fff; border-color: #b06bff; }
   color: #cfeaff;
 }
 
+#kill-feed {
+  position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+  background: rgba(10, 13, 26, 0.82);
+  border: 1px solid rgba(255, 215, 107, 0.6);
+  color: #ffd76b;
+  border-radius: 12px;
+  padding: 10px 24px;
+  font-size: 17px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#kill-feed.show { opacity: 1; }
+
 #leaderboard {
   position: absolute; top: 14px; right: 16px;
   background: rgba(10, 13, 26, 0.65);

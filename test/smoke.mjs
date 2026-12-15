@@ -1,6 +1,6 @@
 import { Game } from '../server/game.js';
 import { FOOD_TARGET, } from '../server/game.js';
-import { POWERS } from '../shared/constants.js';
+import { POWERS, WORLD } from '../shared/constants.js';
 
 function assert(cond, msg) {
   if (!cond) {
@@ -26,7 +26,7 @@ assert(bots.length > 0, 'bots actifs (' + bots.length + ')');
 
 p.aim = { x: 0, y: 0 };
 for (let i = 0; i < 300; i++) game.tick(0.033);
-assert(Math.hypot(p.x, p.y) < 4200, 'joueur reste dans la boîte de Pétri');
+assert(Math.hypot(p.x, p.y) < WORLD.radius, 'joueur reste dans la boîte de Pétri');
 
 const essence = [...game.essences.values()][0];
 p.x = essence.x; p.y = essence.y;
