@@ -440,6 +440,7 @@ function sendInput(dt) {
   const w = canvas.width, h = canvas.height;
   myAim.x = cam.x + (mouse.x * dpr - w / 2) / (cam.zoom * dpr);
   myAim.y = cam.y + (mouse.y * dpr - h / 2) / (cam.zoom * dpr);
+  const you = state.you;
   if (firing && you && you.mass < SHOT.minMass && performance.now() - (state.shotHintAt || 0) > 1500) {
     state.shotHintAt = performance.now();
     effects.text(you.x, you.y - you.r - 24, `🧬 ${SHOT.minMass} requis pour tirer`, '#ffd76b', 15);

@@ -181,6 +181,7 @@ export class Game {
         const s = gate / dist;
         p.x *= s; p.y *= s;
         p.vx *= 0.3; p.vy *= 0.3;
+        if (p.isBot && p.ai) p.ai.decideTimer = 0;
         if (!p.gateMsgAt || this.time - p.gateMsgAt > 1.5) {
           p.gateMsgAt = this.time;
           const blocked = this.blockedBiome(p, dist);
