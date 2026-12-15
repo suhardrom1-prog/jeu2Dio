@@ -195,9 +195,9 @@ export class BotManager {
       return;
     }
 
-    if (P.tierSum(bot) > 12 && !inCore && !ai.coreUntil && Math.random() < 0.18) {
+    if (P.tierSum(bot) > 14 && !inCore && !ai.coreUntil && Math.random() < 0.10) {
       ai.goal = randomPointInBiome(BIOMES[0]);
-      ai.coreUntil = game.time + 8;
+      ai.coreUntil = game.time + 5;
       ai.state = 'core';
       return;
     }

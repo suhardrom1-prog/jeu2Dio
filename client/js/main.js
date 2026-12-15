@@ -234,10 +234,18 @@ function handleEvent(ev) {
         if (ev.id === state.youId) sfx.spikes();
         effects.burst(ev.x, ev.y, '#ff8a3d', 10, 220, 3);
       }
+      if (ev.killerId === state.youId && state.you) {
+        effects.addShake(4);
+        effects.text(state.you.x, state.you.y - state.you.r - 40, '- Épines !', '#ff8a3d', 17);
+      }
       break;
     }
     case 'venom': {
       if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, '#7dff7d', 8, 170, 3);
+      if (ev.id === state.youId && state.you) {
+        effects.text(state.you.x, state.you.y - state.you.r - 40, '☠ Empoisonné !', '#7dff7d', 18);
+        effects.doFlash('#7dff7d', 0.12);
+      }
       break;
     }
     case 'mod': {
@@ -397,7 +405,9 @@ function updateHud(dt) {
     massbar.style.width = (190 + 190 * frac) + 'px';
     document.getElementById('massbar-fill').style.width = (frac * 100) + '%';
     const tierSum = (you.orbs || []).reduce((s, o) => s + (o.tier || 0), 0);
-    document.getElementById('massbar-label').textContent = `🧬 ${Math.round(you.mass)}  ·  ${tierSum} ⚡`;
+    const poisoned = you.poison > 0;
+    massbar.classList.toggle('poison', poisoned);
+    document.getElementById('massbar-label').textContent = `🧬 ${Math.round(you.mass)}  ·  ${tierSum} ⚡${poisoned ? '  ☠' : ''}`;
   }
 
   const lb = document.getElementById('leaderboard');
@@ -466,15 +476,27 @@ function drawDangerVignette(dt, now) {
   vignetteLevel += (intensity - vignetteLevel) * Math.min(1, dt * 6);
   const el = document.getElementById('massbar');
   if (el) el.classList.toggle('danger', vignetteLevel > 0.25);
-  if (vignetteLevel < 0.02) return;
+  if (vignetteLevel < 0.02 && !(you && you.poison > 0)) return;
 
   const w = canvas.width, h = canvas.height;
-  const pulse = 0.75 + 0.25 * Math.sin(now / 160);
-  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.72);
-  g.addColorStop(0, 'rgba(255,40,70,0)');
-  g.addColorStop(1, `rgba(255,40,70,${(0.5 * vignetteLevel * pulse).toFixed(3)})`);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
+
+  if (vignetteLevel >= 0.02) {
+    const pulse = 0.75 + 0.25 * Math.sin(now / 160);
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.72);
+    g.addColorStop(0, 'rgba(255,40,70,0)');
+    g.addColorStop(1, `rgba(255,40,70,${(0.5 * vignetteLevel * pulse).toFixed(3)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  if (you && you.poison > 0) {
+    const pInt = Math.min(1, you.poison / 8) * (0.7 + 0.3 * Math.sin(now / 220));
+    const gp = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.28, w / 2, h / 2, Math.max(w, h) * 0.7);
+    gp.addColorStop(0, 'rgba(90,255,110,0)');
+    gp.addColorStop(1, `rgba(90,255,110,${(0.4 * pInt).toFixed(3)})`);
+    ctx.fillStyle = gp;
+    ctx.fillRect(0, 0, w, h);
+  }
 }
 
 function biomeAtPoint(x, y) {
