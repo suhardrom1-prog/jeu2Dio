@@ -389,6 +389,15 @@ function updateHud(dt) {
 
   document.getElementById('mass-value').textContent = Math.round(you.mass);
 
+  const frac = Math.max(0, Math.min(1, (Math.sqrt(you.mass) - Math.sqrt(50)) / (Math.sqrt(20000) - Math.sqrt(50))));
+  const massbar = document.getElementById('massbar');
+  if (massbar) {
+    massbar.style.width = (150 + 150 * frac) + 'px';
+    document.getElementById('massbar-fill').style.width = (frac * 100) + '%';
+    const tierSum = (you.orbs || []).reduce((s, o) => s + (o.tier || 0), 0);
+    document.getElementById('massbar-label').textContent = `🧬 ${Math.round(you.mass)}  ·  ${tierSum} ⚡`;
+  }
+
   const lb = document.getElementById('leaderboard');
   let html = '<div class="lb-title">Classement</div>';
   state.leaderboard.forEach((row, i) => {
@@ -437,6 +446,35 @@ function updateHud(dt) {
   }
 }
 
+let vignetteLevel = 0;
+
+function drawDangerVignette(dt, now) {
+  const you = state.you;
+  let intensity = 0;
+  if (you && you.alive && state.playing) {
+    for (const p of state.players.values()) {
+      if (p.id === state.youId) continue;
+      if (p.mass > you.mass * 1.25) {
+        const d = Math.hypot(p.x - you.x, p.y - you.y);
+        const dangerR = p.r + you.r + 320;
+        if (d < dangerR) intensity = Math.max(intensity, 1 - d / dangerR);
+      }
+    }
+  }
+  vignetteLevel += (intensity - vignetteLevel) * Math.min(1, dt * 6);
+  const el = document.getElementById('massbar');
+  if (el) el.classList.toggle('danger', vignetteLevel > 0.25);
+  if (vignetteLevel < 0.02) return;
+
+  const w = canvas.width, h = canvas.height;
+  const pulse = 0.75 + 0.25 * Math.sin(now / 160);
+  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.72);
+  g.addColorStop(0, 'rgba(255,40,70,0)');
+  g.addColorStop(1, `rgba(255,40,70,${(0.5 * vignetteLevel * pulse).toFixed(3)})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
 function biomeAtPoint(x, y) {
   const d = Math.hypot(x, y) / WORLD.radius;
   for (const b of BIOMES) if (d >= b.inner && d < b.outer) return b;
@@ -460,6 +498,7 @@ function frame(now) {
 
   cam.zoomR = cam.zoom * dpr;
   drawWorld(ctx, state, { ...cam, zoom: cam.zoomR }, effects, animT);
+  drawDangerVignette(rawDt, now);
   drawMinimap(mctx, state);
   updateHud(rawDt);
 

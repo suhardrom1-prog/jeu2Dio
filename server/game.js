@@ -219,7 +219,7 @@ export class Game {
       const r = radiusFromMass(p.mass);
       for (const e of this.essences.values()) {
         const dx = e.x - p.x, dy = e.y - p.y;
-        if (dx * dx + dy * dy < (r + 22) * (r + 22)) {
+        if (dx * dx + dy * dy < (r * 1.3 + 12) * (r * 1.3 + 12)) {
           this.essences.delete(e.id);
           P.addProgress(p, e.power, e.potency, this, p);
           this.pushEvent({
@@ -308,7 +308,7 @@ export class Game {
       const alpha = isMe ? 1 : P.camoAlpha(p);
       if (!isMe) {
         const d = Math.hypot(p.x - me.x, p.y - me.y);
-        if (alpha < 0.3 && d > 520) continue;
+        if (alpha < 0.25 && d > 650) continue;
       }
       const orbs = [];
       for (const powerId of Object.keys(POWERS)) {
