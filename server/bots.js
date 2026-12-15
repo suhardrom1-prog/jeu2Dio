@@ -50,7 +50,7 @@ export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 43;
+    this.desired = 20;
     this.trickleTimer = 0;
   }
 
@@ -62,9 +62,21 @@ export class BotManager {
       targetId: null,
       goal: { x: bot.x, y: bot.y },
       decideTimer: Math.random() * 1,
-      homeBiome: BIOMES[1 + Math.floor(Math.random() * 4)],
+      homeBiome: this.pickHomeBiome(),
       power: personalityPool[Math.floor(Math.random() * personalityPool.length)],
     };
+  }
+
+  pickHomeBiome() {
+    const counts = new Array(BIOMES.length).fill(0);
+    for (const p of this.game.players.values()) {
+      if (p.isBot && p.ai && p.alive) counts[BIOMES.indexOf(p.ai.homeBiome)]++;
+    }
+    let best = 0;
+    for (let i = 1; i < counts.length; i++) {
+      if (counts[i] < counts[best] || (counts[i] === counts[best] && Math.random() < 0.5)) best = i;
+    }
+    return BIOMES[best];
   }
 
   unregister(id) {}
@@ -97,6 +109,7 @@ export class BotManager {
         for (const id of Object.keys(kept)) bot.powers[id].count = kept[id];
         this.recomputeTiers(bot);
         this.register(bot);
+        this.placeInHome(bot);
       }
     }
     if (alive.length + dead.length < this.desired && Math.random() < 0.05) {
@@ -111,11 +124,24 @@ export class BotManager {
     }
   }
 
+  placeInHome(bot) {
+    const home = bot.ai.homeBiome;
+    const gate = BIOME_GATES[home.id] || 0;
+    const spot = randomPointInBiome(home);
+    bot.x = spot.x;
+    bot.y = spot.y;
+    bot.vx = 0; bot.vy = 0;
+    bot.mass = Math.max(bot.mass, gate + 60);
+    bot.aim.x = spot.x; bot.aim.y = spot.y;
+    bot.ai.goal = { x: spot.x, y: spot.y };
+  }
+
   spawnBot() {
     const used = new Set([...this.game.players.values()].map((p) => p.name));
     const pool = BOT_NAMES.filter((n) => !used.has(n));
     const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'Bot-' + Math.floor(Math.random() * 999);
     const bot = this.game.addPlayer(name, null, true);
+    this.placeInHome(bot);
     return bot;
   }
 
@@ -130,17 +156,23 @@ export class BotManager {
       this.trickleTimer = 0.8;
       for (const bot of game.players.values()) {
         if (!bot.isBot || !bot.alive || !bot.ai) continue;
-        if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
-          if (bot.mass <= massCapAt(bot.x, bot.y)) P.addProgress(bot, bot.ai.power, 1, null, bot);
-        }
         const refMass = human ? human.mass : 300;
         const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);
-        const cap = massCapAt(bot.x, bot.y);
+        const homeGate = BIOME_GATES[bot.ai.homeBiome.id] || 0;
+        const cap = Math.max(massCapAt(bot.x, bot.y), Math.min(targetMass, homeGate + 120));
+        if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
+          if (bot.mass <= cap) P.addProgress(bot, bot.ai.power, 1, null, bot);
+        }
         if (bot.mass > cap * 1.25 && Math.random() < 0.5) {
           bot.ai.goal = clampGoal(bot, randomPointInBiome(outwardBiome(bot.x, bot.y)));
           bot.ai.state = 'farm';
         } else if (bot.mass < Math.min(targetMass, cap) * 0.6 && Math.random() < 0.5) {
           bot.mass = Math.min(targetMass, cap, bot.mass + 30);
+        }
+        const current = biomeAt(bot.x, bot.y);
+        if (current.id !== bot.ai.homeBiome.id && bot.mass >= homeGate + 60 && Math.random() < 0.35) {
+          bot.ai.goal = clampGoal(bot, randomPointInBiome(bot.ai.homeBiome));
+          bot.ai.state = 'farm';
         }
       }
     }
