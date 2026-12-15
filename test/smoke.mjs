@@ -46,6 +46,25 @@ game.finalizeKill(p, victim);
 assert(!victim.alive, 'gros organisme absorbe le petit');
 assert(p.kills === 1, 'kill compté');
 
+const shooter = game.addPlayer('Tireur', null, true);
+shooter.mass = 500;
+shooter.fireHeld = true;
+game.projectiles.clear();
+game.fireShot(shooter, 0, {});
+assert(shooter.mass < 500, 'tir coûte de la masse');
+assert(game.projectiles.size > 0, 'projectile créé');
+const beforeMass = 300;
+const target2 = game.addPlayer('Cible', null, true);
+target2.mass = beforeMass;
+target2.x = shooter.x + 500; target2.y = shooter.y;
+const shot = [...game.projectiles.values()][0];
+shot.x = target2.x; shot.y = target2.y; shot.owner = shooter.id;
+game.updateProjectiles([shooter, target2], 0.033);
+assert(target2.mass < beforeMass, 'tir touche et draine la cible');
+assert(game.projectiles.size === 0, 'projectile consommé au contact');
+for (let i = 0; i < 300; i++) game.tick(0.033);
+assert([...game.players.values()].every((x) => Number.isFinite(x.mass)), 'simulation stable après tirs');
+
 const snap = game.snapshotFor(p, { unsentEvents: [] });
 assert(snap.you && snap.players.length > 0, 'snapshot valide');
 assert(snap.leaderboard.length > 0, 'leaderboard rempli');

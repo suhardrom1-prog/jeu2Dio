@@ -76,6 +76,7 @@ wss.on('connection', (ws) => {
         p.aim = { x: msg.aim.x * s, y: msg.aim.y * s };
       }
       if (msg.dash) p.dashRequested = true;
+      p.fireHeld = !!msg.fire;
     } else if (msg.type === 'choose') {
       game.choose(p, msg.power, msg.mod);
     } else if (msg.type === 'respawn') {

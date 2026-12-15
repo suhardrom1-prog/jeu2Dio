@@ -9,6 +9,9 @@ const TICK_MS = 33;
 const SNAP_MS = 33;
 const MASS_CAP = 25000;
 const EAT_RATIO = 1.25;
+const SHOT_MIN_MASS = 100;
+const SHOT_MIN_COST = 12;
+const SHOT_LIFE = 1.3;
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -18,6 +21,7 @@ export class Game {
     this.players = new Map();
     this.food = new Map();
     this.essences = new Map();
+    this.projectiles = new Map();
     this.pendingChoices = new Map();
     this.events = [];
     this.time = 0;
@@ -70,7 +74,7 @@ export class Game {
       x: spawn.x, y: spawn.y, vx: 0, vy: 0,
       mass: 60, hue: Math.floor(Math.random() * 360),
       aim: { x: spawn.x, y: spawn.y },
-      dashRequested: false, dashCd: 0,
+      dashRequested: false, dashCd: 0, fireHeld: false, fireCd: 0,
       shieldCd: 0, poison: 0, alive: true, respawnAt: 0,
       grazeAt: 0, spikesEvtAt: 0, venomEvtAt: 0,
       powers: {}, seed: Math.random() * 100,
@@ -111,6 +115,7 @@ export class Game {
     const spawn = randomSpawnPoint();
     p.x = spawn.x; p.y = spawn.y; p.vx = 0; p.vy = 0;
     p.mass = 60; p.alive = true; p.poison = 0; p.dashCd = 0; p.shieldCd = 0;
+    p.fireCd = 0; p.fireHeld = false;
     p.grazeAt = 0; p.spikesEvtAt = 0; p.venomEvtAt = 0;
     p.peakMass = 60; p.joinedAt = this.time; p.kills = 0;
     for (const id of Object.keys(POWERS)) {
@@ -151,6 +156,7 @@ export class Game {
     for (const p of organisms) {
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.shieldCd = Math.max(0, p.shieldCd - dt);
+      p.fireCd = Math.max(0, p.fireCd - dt);
       const r = radiusFromMass(p.mass);
       const speed = this.baseSpeed(p);
 
@@ -207,6 +213,13 @@ export class Game {
       }
       p.peakMass = Math.max(p.peakMass, p.mass);
     }
+
+    for (const p of organisms) {
+      if (p.fireHeld && p.fireCd <= 0 && p.mass >= SHOT_MIN_MASS) {
+        this.fireShot(p, p.eyeAngle, {});
+      }
+    }
+    this.updateProjectiles(organisms, dt);
 
     this.applyMagnets(organisms);
     this.eatFood(organisms);
@@ -289,6 +302,73 @@ export class Game {
           });
         }
       }
+    }
+  }
+
+  fireShot(p, angle, opts = {}) {
+    const cost = opts.cost ?? Math.max(SHOT_MIN_COST, p.mass * 0.03);
+    const cd = opts.cd ?? 0.45;
+    const dmgMult = opts.dmgMult ?? 2;
+    const speed = opts.speed ?? 700;
+    p.mass -= cost;
+    p.fireCd = cd;
+    const r = radiusFromMass(p.mass);
+    const id = uid();
+    this.projectiles.set(id, {
+      id, owner: p.id, hue: p.hue,
+      x: p.x + Math.cos(angle) * (r + 10),
+      y: p.y + Math.sin(angle) * (r + 10),
+      vx: Math.cos(angle) * speed + p.vx * 0.3,
+      vy: Math.sin(angle) * speed + p.vy * 0.3,
+      mass: cost, dmgMult, born: this.time,
+    });
+    const s = this.projectiles.get(id);
+    this.pushEvent({ type: 'shot', id: p.id, x: s.x, y: s.y, hue: p.hue });
+  }
+
+  updateProjectiles(organisms, dt) {
+    for (const s of this.projectiles.values()) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= 1 - 0.4 * dt;
+      s.vy *= 1 - 0.4 * dt;
+      if (this.time - s.born >= SHOT_LIFE || Math.hypot(s.x, s.y) > WORLD.radius - 20) {
+        this.shatterShot(s);
+        continue;
+      }
+      for (const p of organisms) {
+        if (p.id === s.owner || !p.alive) continue;
+        const rr = radiusFromMass(p.mass) + 7;
+        const dx = p.x - s.x, dy = p.y - s.y;
+        if (dx * dx + dy * dy > rr * rr) continue;
+        const owner = this.players.get(s.owner);
+        const dmg = s.mass * s.dmgMult;
+        this.pushEvent({ type: 'shotHit', id: p.id, ownerId: s.owner, x: s.x, y: s.y, hue: s.hue });
+        this.projectiles.delete(s.id);
+        if (owner && p.mass - dmg <= 55) {
+          this.finalizeKill(owner, p);
+        } else {
+          p.mass = Math.max(55, p.mass - dmg);
+        }
+        break;
+      }
+    }
+  }
+
+  shatterShot(s) {
+    this.projectiles.delete(s.id);
+    const n = Math.max(2, Math.min(6, Math.round(s.mass / 6)));
+    const value = Math.max(2, Math.round((s.mass * 0.7) / n));
+    const biome = biomeAt(s.x, s.y);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * 40;
+      const id = uid();
+      this.food.set(id, {
+        id, x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d,
+        r: 4 + Math.random() * 3, color: biome.foodColor,
+        value, biome: biome.id, phase: Math.random() * Math.PI * 2,
+      });
     }
   }
 
@@ -419,6 +499,10 @@ export class Game {
     for (const e of this.essences.values()) {
       if (inRange(e, VIEW + 400)) essences.push({ id: e.id, x: Math.round(e.x), y: Math.round(e.y), power: e.power, potency: e.potency });
     }
+    const shots = [];
+    for (const s of this.projectiles.values()) {
+      if (inRange(s, VIEW)) shots.push({ id: s.id, x: Math.round(s.x), y: Math.round(s.y), r: Math.round((6 + Math.sqrt(s.mass)) * 10) / 10, hue: s.hue });
+    }
     const pending = this.pendingChoices.get(me.id) || null;
     return {
       t: this.time,
@@ -433,7 +517,7 @@ export class Game {
         seed: me.seed,
       },
       players: this.visibleList(me),
-      food, essences,
+      food, essences, shots,
       events: client.unsentEvents.splice(0, client.unsentEvents.length),
       leaderboard: this.leaderboard(),
       pending,

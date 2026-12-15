@@ -495,6 +495,22 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.restore();
   }
 
+  for (const s of state.shots || []) {
+    const pulse = 1 + 0.18 * Math.sin(t * 11 + s.id);
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r * 1.7, 0, Math.PI * 2);
+    ctx.fillStyle = `hsl(${s.hue},85%,65%)`;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r * pulse, 0, Math.PI * 2);
+    ctx.shadowColor = `hsl(${s.hue},85%,65%)`;
+    ctx.shadowBlur = 14;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
   const list = [...state.players.values()].sort((a, b) => a.r - b.r);
   const cone = state.you ? { x: state.you.x, y: state.you.y, angle: state.you.eye || 0 } : null;
   if (state.you && state.you.alive !== false) drawVisionCone(ctx, state.you, zoom);

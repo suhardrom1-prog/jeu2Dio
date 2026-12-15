@@ -40,6 +40,7 @@ let hudTimer = 0;
 let inputTimer = 0;
 let lastBiomeId = null;
 let dashQueued = false;
+let firing = false;
 
 const dpr = Math.min(1.5, window.devicePixelRatio || 1);
 
@@ -57,7 +58,8 @@ addEventListener('resize', resize);
 resize();
 
 addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-addEventListener('mousedown', (e) => { if (e.target === canvas) dashQueued = true; });
+addEventListener('mousedown', (e) => { if (e.target === canvas) { if (e.button === 0) firing = true; else dashQueued = true; } });
+addEventListener('mouseup', (e) => { if (e.button === 0) firing = false; });
 addEventListener('keydown', (e) => {
   if (e.code === 'Space') { dashQueued = true; e.preventDefault(); }
   if (state.pending && (e.code === 'Digit1' || e.code === 'Digit2')) {
@@ -157,6 +159,7 @@ function onMessage(msg) {
 
   state.food = mergeSmoothed(state.food, msg.food);
   state.essences = mergeSmoothed(state.essences, msg.essences);
+  state.shots = msg.shots || [];
   state.leaderboard = msg.leaderboard;
 
   for (const ev of msg.events) handleEvent(ev);
@@ -249,6 +252,20 @@ function handleEvent(ev) {
       if (ev.id === state.youId && state.you) {
         effects.text(state.you.x, state.you.y - state.you.r - 40, '☠ Empoisonné !', '#7dff7d', 18);
         effects.doFlash('#7dff7d', 0.12);
+      }
+      break;
+    }
+    case 'shot': {
+      if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 5, 120, 2);
+      if (ev.id === state.youId) effects.addShake(1.5);
+      break;
+    }
+    case 'shotHit': {
+      if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 10, 200, 3);
+      if (ev.id === state.youId && state.you) {
+        effects.doFlash('#ff4040', 0.1);
+        effects.addShake(4);
+        effects.text(state.you.x, state.you.y - state.you.r - 30, 'Touché par un tir !', '#ff9a9a', 16);
       }
       break;
     }
@@ -410,7 +427,7 @@ function sendInput(dt) {
   const w = canvas.width, h = canvas.height;
   myAim.x = cam.x + (mouse.x * dpr - w / 2) / (cam.zoom * dpr);
   myAim.y = cam.y + (mouse.y * dpr - h / 2) / (cam.zoom * dpr);
-  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued });
+  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued, fire: firing });
   dashQueued = false;
 }
 
