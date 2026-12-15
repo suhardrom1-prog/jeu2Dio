@@ -3,8 +3,8 @@ import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssen
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
 
-const FOOD_TARGET = 1600;
-const ESSENCE_TARGET = 75;
+const FOOD_TARGET = 3200;
+const ESSENCE_TARGET = 160;
 const TICK_MS = 33;
 const SNAP_MS = 33;
 const MASS_CAP = 25000;
@@ -225,8 +225,8 @@ export class Game {
     this.resolveOrganisms(organisms, dt);
     this.botManager.update(dt);
 
-    while (this.food.size < FOOD_TARGET && Math.random() < 0.55) this.spawnFood();
-    while (this.essences.size < ESSENCE_TARGET && Math.random() < 0.3) this.spawnEssence();
+    while (this.food.size < FOOD_TARGET && Math.random() < 0.75) this.spawnFood();
+    while (this.essences.size < ESSENCE_TARGET && Math.random() < 0.45) this.spawnEssence();
 
     for (const [pid, pending] of this.pendingChoices) {
       if (this.time > pending.expires) {
@@ -304,7 +304,7 @@ export class Game {
   }
 
   fireShot(p, angle, opts = {}) {
-    const cost = opts.cost ?? Math.max(SHOT.minCost, p.mass * 0.03);
+    const cost = opts.cost ?? Math.max(SHOT.minCost, p.mass * SHOT.costPct);
     const cd = opts.cd ?? SHOT.cd;
     const dmgMult = opts.dmgMult ?? SHOT.dmgMult;
     const speed = opts.speed ?? SHOT.speed;

@@ -1,4 +1,4 @@
-export const WORLD = { radius: 5800 };
+export const WORLD = { radius: 7600 };
 
 export const BIOMES = [
   { id: 'noyau', name: 'Le Noyau', inner: 0.0, outer: 0.18, bg: '#2b0f33', accent: '#ff5ce1', foodColor: '#ff9df0', foodValue: 8, essence: 'any' },
@@ -43,7 +43,7 @@ export const TIERS = ['I', 'II', 'III', 'IV', 'V'];
 
 export const BIOME_GATES = { recif: 150, fosse: 350, glacier: 700, noyau: 1500 };
 
-export const SHOT = { minMass: 70, minCost: 12, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2 };
+export const SHOT = { minMass: 70, minCost: 7, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2, costPct: 0.015 };
 
 export const BIOME_MASS_CAP = { bordure: 300, recif: 480, fosse: 1000, glacier: 2100, noyau: Infinity };
 
