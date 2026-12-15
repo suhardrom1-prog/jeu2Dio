@@ -8,7 +8,7 @@ function buildDecor() {
   const rand = mulberry32(1337);
   for (const b of BIOMES) {
     const area = (b.outer - b.inner) * WORLD.radius;
-    const count = b.id === 'noyau' ? 26 : Math.floor(area / 26);
+    const count = b.inner === 0 ? 26 : Math.floor(area / 26);
     for (let i = 0; i < count; i++) {
       const rIn = b.inner * WORLD.radius + 60;
       const rOut = b.outer * WORLD.radius - 60;
@@ -171,7 +171,7 @@ function drawDecor(ctx, d, t, zoom) {
       ctx.lineTo(px, py);
     }
     ctx.stroke();
-  } else if (d.type === 'noyau') {
+  } else if (d.type === 'berceau') {
     const a = t * 0.4 + d.seed * 6;
     const rr = d.s + Math.sin(t + d.seed * 5) * 14;
     ctx.beginPath();

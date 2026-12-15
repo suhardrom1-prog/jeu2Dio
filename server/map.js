@@ -19,7 +19,7 @@ export function randomPointInBiome(biome, rand = Math.random) {
 }
 
 export function randomSpawnPoint(rand = Math.random) {
-  return randomPointInBiome(BIOMES[BIOMES.length - 1], rand);
+  return randomPointInBiome(BIOMES[0], rand);
 }
 
 export function biomeByArea(rand = Math.random) {

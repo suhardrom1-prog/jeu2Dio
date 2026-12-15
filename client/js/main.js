@@ -194,15 +194,19 @@ function handleEvent(ev) {
   const def = POWERS[ev.power];
   switch (ev.type) {
     case 'kill': {
-      effects.fragments(ev.x, ev.y, Math.max(20, ev.size || 30), ev.hue, 12);
-      effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 26, 340, 4);
-      effects.ring(ev.x, ev.y, `hsl(${ev.hue},85%,72%)`, (ev.size || 40) * 3.2, 0.65, 5);
+      const kr = Math.max(24, ev.size || 30);
+      effects.fragments(ev.x, ev.y, kr, ev.hue, 18);
+      effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 40, 420, 4.5, 0.8);
+      effects.burst(ev.x, ev.y, '#ffd76b', 16, 260, 3, 1);
+      effects.ring(ev.x, ev.y, `hsl(${ev.hue},85%,72%)`, kr * 4, 0.7, 5);
+      effects.ring(ev.x, ev.y, '#ffd76b', kr * 6, 0.9, 3);
       if (ev.killerId === state.youId) {
-        effects.slowmo(0.18);
-        effects.addShake(15);
-        effects.doFlash('#ffffff', 0.16);
+        effects.slowmo(0.24);
+        effects.addShake(18);
+        effects.doFlash('#ffffff', 0.2);
         sfx.boom();
-        effects.text(ev.x, ev.y, 'ABSORBÉ ! +' + ev.mass, '#ffd76b', 22);
+        effects.text(ev.x, ev.y - kr, '☠ ABSORBÉ !', '#ffd76b', 24);
+        effects.text(ev.x, ev.y - kr - 34, `+${ev.loot || 0} 🧬 au sol`, '#ffe9a8', 17);
         showKillFeed(ev.victimName, ev.mass);
       } else if (ev.victimId === state.youId) {
         myKillerName = ev.killerName;

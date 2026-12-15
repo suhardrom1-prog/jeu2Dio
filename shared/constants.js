@@ -1,11 +1,11 @@
 export const WORLD = { radius: 7600 };
 
 export const BIOMES = [
-  { id: 'noyau', name: 'Le Noyau', inner: 0.0, outer: 0.18, bg: '#2b0f33', accent: '#ff5ce1', foodColor: '#ff9df0', foodValue: 8, essence: 'any' },
-  { id: 'glacier', name: 'Glacier Gelé', inner: 0.18, outer: 0.45, bg: '#0d2135', accent: '#7fd6ff', foodColor: '#bfeaff', foodValue: 2, essence: 'regen' },
-  { id: 'fosse', name: 'Fosse Thermale', inner: 0.45, outer: 0.70, bg: '#33160d', accent: '#ff7a45', foodColor: '#ffb08a', foodValue: 2, essence: 'epines' },
-  { id: 'recif', name: 'Récif de Corail', inner: 0.70, outer: 0.88, bg: '#0e2b28', accent: '#3ddbb8', foodColor: '#9df0dd', foodValue: 2, essence: 'camouflage' },
-  { id: 'bordure', name: 'La Bordure', inner: 0.88, outer: 1.0, bg: '#132a10', accent: '#8fe36b', foodColor: '#c8f0a8', foodValue: 2, essence: 'aimant' },
+  { id: 'berceau', name: 'Le Berceau', inner: 0.0, outer: 0.30, bg: '#0d2b3d', accent: '#4de3ff', foodColor: '#9de8ff', foodValue: 3, essence: null },
+  { id: 'recif', name: 'Récif de Corail', inner: 0.30, outer: 0.55, bg: '#0e2b28', accent: '#3ddbb8', foodColor: '#9df0dd', foodValue: 4, essence: 'camouflage' },
+  { id: 'fosse', name: 'Fosse Thermale', inner: 0.55, outer: 0.78, bg: '#33160d', accent: '#ff7a45', foodColor: '#ffb08a', foodValue: 6, essence: 'epines' },
+  { id: 'glacier', name: 'Glacier Gelé', inner: 0.78, outer: 0.92, bg: '#0d2135', accent: '#7fd6ff', foodColor: '#bfeaff', foodValue: 8, essence: 'regen' },
+  { id: 'courants', name: 'Les Courants', inner: 0.92, outer: 1.0, bg: '#2b2410', accent: '#ffd76b', foodColor: '#ffe9a8', foodValue: 12, essence: 'aimant' },
 ];
 
 export const POWERS = {
@@ -41,11 +41,11 @@ export const POWERS = {
 
 export const TIERS = ['I', 'II', 'III', 'IV', 'V'];
 
-export const BIOME_GATES = { recif: 150, fosse: 350, glacier: 700, noyau: 1500 };
+export const BIOME_GATES = { recif: 150, fosse: 350, glacier: 700, courants: 1200 };
 
 export const SHOT = { minMass: 70, minCost: 7, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2, costPct: 0.015 };
 
-export const BIOME_MASS_CAP = { bordure: 300, recif: 480, fosse: 1000, glacier: 2100, noyau: Infinity };
+export const BIOME_MASS_CAP = { berceau: 250, recif: 600, fosse: 1400, glacier: 3000, courants: Infinity };
 
 export const DIFFICULTIES = {
   facile: { label: 'Facile', react: 1.3, aggro: 0.25, predict: 0.0, dodge: 0.15, scale: 0.55 },

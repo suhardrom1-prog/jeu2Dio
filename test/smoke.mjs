@@ -42,9 +42,18 @@ p.mass = 4000;
 game.contactDrain(p, victim, 0.5);
 assert(victim.alive && victim.mass < 400, 'contact draine la masse sans tuer instantanément');
 assert(p.mass > 4000, 'le prédateur gagne la masse drainée');
+const foodBefore = game.food.size;
 game.finalizeKill(p, victim);
 assert(!victim.alive, 'gros organisme absorbe le petit');
 assert(p.kills === 1, 'kill compté');
+assert(game.food.size > foodBefore, 'le kill lâche du butin au sol');
+
+const g1 = game.addPlayer('Grand', null, true);
+g1.mass = 200;
+const g2 = game.addPlayer('Petit', null, true);
+g2.mass = 185;
+game.contactDrain(g1, g2, 1, true);
+assert(g2.mass < 185, 'drain doux sur les plus petits au contact');
 
 const shooter = game.addPlayer('Tireur', null, true);
 shooter.mass = 500;
