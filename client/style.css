@@ -197,31 +197,31 @@ button.secondary:hover { color: #fff; border-color: #b06bff; }
 }
 #fps-counter {
   position: absolute; top: 14px;
-  right: calc(16px + 190px + 28px + 110px);
+  right: 218px;
   background: rgba(10, 13, 26, 0.65);
   border: 1px solid rgba(120, 140, 255, 0.18);
   border-radius: 10px;
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 8px 14px;
+  font-size: 16px;
+  font-weight: 700;
   color: #8f9ac4;
-  min-width: 74px;
+  min-width: 84px;
   text-align: center;
 }
 #fps-counter.good { color: #7dffb0; }
 #fps-counter.mid { color: #ffd76b; }
 #fps-counter.bad { color: #ff6b7d; }
 #kill-counter {
-  position: absolute; top: 52px;
-  right: calc(16px + 190px + 28px + 110px);
+  position: absolute; top: 60px;
+  right: 218px;
   background: rgba(10, 13, 26, 0.65);
   border: 1px solid rgba(120, 140, 255, 0.18);
   border-radius: 10px;
-  padding: 6px 12px;
-  font-size: 13px;
+  padding: 8px 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #ffd76b;
-  min-width: 74px;
+  min-width: 84px;
   text-align: center;
 }
 #leaderboard .lb-title {
@@ -247,34 +247,49 @@ button.secondary:hover { color: #fff; border-color: #b06bff; }
   display: flex; gap: 10px;
 }
 .power-slot {
+  position: relative;
   background: rgba(10, 13, 26, 0.7);
   border: 1px solid rgba(120, 140, 255, 0.2);
   border-radius: 12px;
-  padding: 8px 12px;
-  min-width: 130px;
+  padding: 10px 14px;
+  min-width: 160px;
   text-align: left;
-  font-size: 12px;
+  font-size: 14px;
 }
 .power-slot .p-head {
-  display: flex; align-items: center; gap: 6px; margin-bottom: 4px;
+  display: flex; align-items: center; gap: 7px; margin-bottom: 5px;
 }
 .power-slot .p-dot {
-  width: 10px; height: 10px; border-radius: 50%;
+  width: 12px; height: 12px; border-radius: 50%;
   box-shadow: 0 0 8px currentColor;
 }
-.power-slot .p-name { font-weight: 600; }
-.power-slot .p-tier { margin-left: auto; color: #ffd76b; font-weight: 700; }
+.power-slot .p-name { font-weight: 600; font-size: 15px; }
+.power-slot .p-tier { margin-left: auto; color: #ffd76b; font-weight: 700; font-size: 15px; }
 .power-slot .p-bar {
-  height: 4px; border-radius: 2px;
+  height: 6px; border-radius: 3px;
   background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
 .power-slot .p-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
-.power-slot .p-mods { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
+.power-slot .p-mods { margin-top: 5px; display: flex; gap: 4px; flex-wrap: wrap; }
 .power-slot .p-mod {
-  font-size: 10px; padding: 1px 6px; border-radius: 6px;
+  font-size: 11px; padding: 2px 7px; border-radius: 6px;
   background: rgba(255, 255, 255, 0.08); color: #aeb6d8;
 }
+.p-cd {
+  position: absolute; top: -13px; right: -9px;
+  width: 36px; height: 36px;
+  background: rgba(10, 13, 26, 0.92);
+  border: 1px solid rgba(120, 140, 255, 0.25);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.p-cd svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.p-cd circle { fill: none; stroke-width: 3.5; }
+.p-cd .p-cd-bg { stroke: rgba(255, 255, 255, 0.12); }
+.p-cd span { font-size: 11px; font-weight: 700; color: #fff; }
 
 #biome-banner {
   position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
