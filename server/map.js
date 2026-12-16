@@ -23,7 +23,10 @@ export function randomSpawnPoint(rand = Math.random) {
 }
 
 export function biomeByArea(rand = Math.random) {
-  const weights = BIOMES.map((b) => b.outer * b.outer - b.inner * b.inner);
+  const weights = BIOMES.map((b) => {
+    const area = b.outer * b.outer - b.inner * b.inner;
+    return b.id === 'berceau' ? area * 1.15 : area;
+  });
   const total = weights.reduce((s, w) => s + w, 0);
   let roll = rand() * total;
   for (let i = 0; i < BIOMES.length; i++) {

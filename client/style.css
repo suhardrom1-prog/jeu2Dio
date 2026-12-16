@@ -331,3 +331,26 @@ h2 { margin-bottom: 12px; }
   background: rgba(77, 227, 255, 0.08);
   box-shadow: 0 0 12px rgba(77, 227, 255, 0.25);
 }
+#kill-banner {
+  position: fixed;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 34px;
+  font-weight: 800;
+  color: #ffd76b;
+  text-shadow: 0 0 24px rgba(255, 215, 107, 0.8), 0 2px 0 rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  z-index: 20;
+  animation: killpop 1.4s ease-out forwards;
+}
+#kill-banner.hidden { display: none; }
+@keyframes killpop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.4); }
+  12% { opacity: 1; transform: translateX(-50%) scale(1.15); }
+  25% { transform: translateX(-50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) scale(1) translateY(-24px); }
+}
+#settings.at-menu #resume-btn,
+#settings.at-menu #quit-btn { display: none; }

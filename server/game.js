@@ -1,10 +1,10 @@
-import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT } from '../shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT, ESSENCE_FOOD } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssenceBiome } from './map.js';
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
 
-const FOOD_TARGET = 3840;
-const ESSENCE_TARGET = 160;
+const FOOD_TARGET = 4030;
+const ESSENCE_TARGET = 168;
 const TICK_MS = 33;
 const SNAP_MS = 50;
 const MASS_CAP = 25000;
@@ -31,8 +31,8 @@ export class Game {
     this.events.push(e);
   }
 
-  spawnFood() {
-    const b = biomeByArea();
+  spawnFood(forceBiome) {
+    const b = forceBiome || biomeByArea();
     const id = uid();
     this.food.set(id, {
       id, x: 0, y: 0, r: 4 + Math.random() * 3.5,
@@ -189,7 +189,7 @@ export class Game {
 
       p.eyeAngle = d > 4 ? Math.atan2(dy, dx) : p.eyeAngle;
 
-      p.mass -= p.mass * 0.004 * dt;
+      p.mass -= p.mass * 0.0015 * dt;
       p.mass = Math.max(50, Math.min(MASS_CAP, p.mass));
       p.mass += P.regenPerSec(p) * dt;
       if (p.poison > 0) {
@@ -282,6 +282,11 @@ export class Game {
         const dx = e.x - p.x, dy = e.y - p.y;
         if (dx * dx + dy * dy < (r * 1.3 + 12) * (r * 1.3 + 12)) {
           this.essences.delete(e.id);
+          const foodGain = ESSENCE_FOOD[e.power] || 0;
+          if (foodGain > 0) {
+            p.mass = Math.min(MASS_CAP, p.mass + foodGain);
+            this.pushEvent({ type: 'eat', id: p.id, x: e.x, y: e.y, color: biomeAt(e.x, e.y).foodColor });
+          }
           P.addProgress(p, e.power, e.potency, this, p);
           this.pushEvent({
             type: 'essence', id: p.id, power: e.power, potency: e.potency,
@@ -422,11 +427,11 @@ export class Game {
   }
 
   dropLoot(x, y, loot, hue) {
-    const n = Math.max(4, Math.min(30, Math.ceil(loot / 80)));
+    const n = Math.max(4, Math.min(40, Math.ceil(loot / 80)));
     const value = loot / n;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const d = Math.random() * 90;
+      const d = Math.random() * 36;
       const id = uid();
       this.food.set(id, {
         id, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d,
@@ -438,9 +443,8 @@ export class Game {
   }
 
   finalizeKill(killer, victim) {
-    killer.mass = Math.min(MASS_CAP, killer.mass + Math.max(15, victim.mass * 0.2));
     killer.kills += 1;
-    const loot = victim.mass * 0.5;
+    const loot = victim.mass;
     this.dropLoot(victim.x, victim.y, loot, victim.hue);
     victim.alive = false;
     victim.survivedAt = this.time;
