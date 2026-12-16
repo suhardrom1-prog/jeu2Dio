@@ -195,6 +195,22 @@ button.secondary:hover { color: #fff; border-color: #b06bff; }
   min-width: 190px;
   font-size: 13px;
 }
+#fps-counter {
+  position: absolute; top: 14px;
+  right: calc(16px + 190px + 28px + 110px);
+  background: rgba(10, 13, 26, 0.65);
+  border: 1px solid rgba(120, 140, 255, 0.18);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8f9ac4;
+  min-width: 74px;
+  text-align: center;
+}
+#fps-counter.good { color: #7dffb0; }
+#fps-counter.mid { color: #ffd76b; }
+#fps-counter.bad { color: #ff6b7d; }
 #leaderboard .lb-title {
   color: #8a93b8; font-size: 11px; text-transform: uppercase;
   letter-spacing: 1.5px; margin-bottom: 6px; text-align: center;
