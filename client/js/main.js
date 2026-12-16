@@ -35,6 +35,8 @@ let mouse = { x: innerWidth / 2, y: innerHeight / 2 };
 let myAim = { x: 0, y: 0 };
 let animT = 0;
 let lastFrame = performance.now();
+let fpsFrames = 0;
+let fpsLast = performance.now();
 let difficulty = 'normal';
 let myKillerName = null;
 let hudTimer = 0;
@@ -377,6 +379,7 @@ function handlePending(pending) {
     syncPause();
     return;
   }
+  syncPause();
   const def = POWERS[pending.power];
   if (!def) return;
   document.getElementById('choice-title').textContent = '🧬 ' + def.name + ' — évolution !';
@@ -654,6 +657,17 @@ function escapeHtml(s) {
 function frame(now) {
   const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+  fpsFrames++;
+  if (now - fpsLast >= 500) {
+    const fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+    fpsFrames = 0;
+    fpsLast = now;
+    const el = document.getElementById('fps-counter');
+    if (el) {
+      el.textContent = fps + ' FPS';
+      el.className = fps >= 50 ? 'good' : fps >= 30 ? 'mid' : 'bad';
+    }
+  }
 
   if (state.paused) {
     drawWorld(ctx, state, { ...cam, zoom: cam.zoom * dpr }, effects, animT);

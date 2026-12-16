@@ -1,17 +1,9 @@
-import { POWERS, DIFFICULTIES, WORLD, BIOMES, BIOME_GATES, BIOME_MASS_CAP, radiusFromMass, tierFromCount } from '../shared/constants.js';
+import { POWERS, DIFFICULTIES, WORLD, BIOMES, BIOME_GATES, radiusFromMass, tierFromCount } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome } from './map.js';
 import * as P from './powers.js';
 
 const BOT_NAMES = ['Myxo', 'Zwap', 'Kloro', 'Blorp', 'Nibbla', 'Gloop', 'Vex', 'Munchy', 'Spor', 'Wiggle', 'Ooze', 'Fungo', 'Slurp', 'Plank', 'Mitzy', 'Bubule', 'Krill', 'Amo'];
 
-function massCapAt(x, y) {
-  const d = Math.hypot(x, y) / WORLD.radius;
-  for (let i = BIOMES.length - 1; i >= 0; i--) {
-    const b = BIOMES[i];
-    if (d >= b.inner && d < b.outer) return BIOME_MASS_CAP[b.id] ?? Infinity;
-  }
-  return Infinity;
-}
 
 
 function accessibleHome(bot) {
@@ -41,16 +33,26 @@ export class BotManager {
   }
 
   register(bot) {
-    const personalityPool = ['aimant', 'aimant', 'epines', 'epines', 'regen', 'regen', 'camouflage', 'camouflage'];
     bot.ai = {
       diff: DIFFICULTIES[this.difficulty],
       state: 'farm',
       targetId: null,
       goal: { x: bot.x, y: bot.y },
       decideTimer: Math.random() * 1,
-      homeBiome: this.pickHomeBiome(),
-      power: personalityPool[Math.floor(Math.random() * personalityPool.length)],
+      homeBiome: (bot.ai && bot.ai.homeBiome) || this.pickHomeBiome(),
+      power: null,
     };
+    bot.ai.power = bot.ai.homeBiome.essence || null;
+  }
+
+  zoneMassCap(bot) {
+    const home = bot.ai.homeBiome;
+    let gate = BIOME_GATES[home.id];
+    if (!gate) {
+      const i = BIOMES.indexOf(home);
+      gate = BIOME_GATES[(BIOMES[i + 1] || home).id] || 350;
+    }
+    return gate * 1.1;
   }
 
   pickHomeBiome() {
@@ -117,7 +119,7 @@ export class BotManager {
     bot.x = spot.x;
     bot.y = spot.y;
     bot.vx = 0; bot.vy = 0;
-    bot.mass = Math.max(bot.mass, gate + 60);
+    bot.mass = Math.max(60, Math.min(gate + 60, this.zoneMassCap(bot)));
     bot.aim.x = spot.x; bot.aim.y = spot.y;
     bot.ai.goal = { x: spot.x, y: spot.y };
   }
@@ -144,10 +146,10 @@ export class BotManager {
         if (!bot.isBot || !bot.alive || !bot.ai) continue;
         const refMass = human ? human.mass : 300;
         const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);
-        const homeGate = BIOME_GATES[bot.ai.homeBiome.id] || 0;
-        const cap = Math.max(massCapAt(bot.x, bot.y), Math.min(targetMass, homeGate + 120));
+        const cap = Math.min(this.zoneMassCap(bot), targetMass);
+        if (bot.mass > cap) bot.mass = cap;
         if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
-          if (bot.mass <= cap) P.addProgress(bot, bot.ai.power, 1, null, bot);
+          if (bot.ai.power && bot.mass <= cap) P.addProgress(bot, bot.ai.power, 1, null, bot);
         }
         if (bot.mass < Math.min(targetMass, cap) * 0.6 && Math.random() < 0.5) {
           bot.mass = Math.min(targetMass, cap, bot.mass + 30);
@@ -220,6 +222,7 @@ export class BotManager {
 
     for (const other of organisms) {
       if (other === bot) continue;
+      if (biomeAt(other.x, other.y).id !== ai.homeBiome.id) continue;
       if (other.isBot && ai.diff.aggro < 0.5 && Math.random() < 0.5) continue;
       const d = Math.hypot(other.x - bot.x, other.y - bot.y);
       if (d > vision) continue;
