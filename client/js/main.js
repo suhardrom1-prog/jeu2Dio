@@ -68,13 +68,20 @@ addEventListener('keydown', (e) => {
     const opt = state.pending.options[idx];
     if (opt) chooseMod(opt.id);
   }
-  if (e.code === 'Escape' && state.playing && state.you && state.you.alive !== false) {
+  if (e.code === 'Escape') {
+    if (state.pending && settingsOverlay.classList.contains('hidden')) return;
+    const inGame = state.playing && state.you && state.you.alive !== false;
     settingsOverlay.classList.toggle('hidden');
+    settingsOverlay.classList.toggle('at-menu', !inGame);
   }
 });
 
 document.getElementById('resume-btn').addEventListener('click', () => {
   settingsOverlay.classList.add('hidden');
+});
+document.getElementById('settings-btn').addEventListener('click', () => {
+  settingsOverlay.classList.remove('hidden');
+  settingsOverlay.classList.add('at-menu');
 });
 document.getElementById('fullscreen-btn').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -225,6 +232,7 @@ function handleEvent(ev) {
         effects.text(ev.x, ev.y - kr, '☠ ABSORBÉ !', '#ffd76b', 24);
         effects.text(ev.x, ev.y - kr - 34, `+${ev.loot || 0} 🧬 au sol`, '#ffe9a8', 17);
         showKillFeed(ev.victimName, ev.mass);
+        showKillBanner(ev.victimName, ev.loot || 0);
       } else if (ev.victimId === state.youId) {
         myKillerName = ev.killerName;
         effects.addShake(10);
@@ -539,6 +547,18 @@ function updateHud(dt) {
 }
 
 let killFeedTimer = null;
+
+function showKillBanner(victimName, loot) {
+  const el = document.getElementById('kill-banner');
+  if (!el) return;
+  el.textContent = `☠ KILL ! ${victimName} (+${loot} 🧬 au sol)`;
+  el.classList.remove('hidden');
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.add('hidden'), 1400);
+}
 
 function showKillFeed(victimName, mass) {
   const el = document.getElementById('kill-feed');

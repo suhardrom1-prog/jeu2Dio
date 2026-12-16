@@ -45,6 +45,8 @@ export const BIOME_GATES = { recif: 150, fosse: 350, glacier: 700, courants: 120
 
 export const SHOT = { minMass: 70, minCost: 7, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2, costPct: 0.015 };
 
+export const ESSENCE_FOOD = { camouflage: 30, epines: 39, regen: 51, aimant: 66 };
+
 export const BIOME_MASS_CAP = { berceau: 250, recif: 600, fosse: 1400, glacier: 3000, courants: Infinity };
 
 export const DIFFICULTIES = {
@@ -61,5 +63,5 @@ export function tierFromCount(tiers, count) {
 }
 
 export function radiusFromMass(mass) {
-  return 14 + 1.25 * Math.sqrt(mass);
+  return 14 + 1.5 * Math.sqrt(mass);
 }
