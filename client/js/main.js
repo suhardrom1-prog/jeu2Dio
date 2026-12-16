@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, POWERS, TIERS, tierFromCount, SHOT, TENTACLE } from '/shared/constants.js';
+import { WORLD, BIOMES, POWERS, TIERS, tierFromCount, SHOT, TENTACLE, TURBO } from '/shared/constants.js';
 import { Net } from './net.js';
 import { Effects } from './effects.js';
 import { sfx } from './audio.js';
