@@ -2,6 +2,7 @@ export class Effects {
   constructor() {
     this.particles = [];
     this.rings = [];
+    this.hitmarkers = [];
     this.texts = [];
     this.fragments = [];
     this.spirals = [];
@@ -34,6 +35,10 @@ export class Effects {
 
   ring(x, y, color, maxR = 120, life = 0.5, width = 4) {
     this.rings.push({ x, y, r: 8, maxR, life, maxLife: life, color, width });
+  }
+
+  hitmarker(x, y) {
+    this.hitmarkers.push({ x, y, life: 0.3, maxLife: 0.3 });
   }
 
   text(x, y, str, color = '#ffffff', size = 16) {
@@ -91,6 +96,12 @@ export class Effects {
       if (r.life <= 0) { this.rings.splice(i, 1); continue; }
       const k = 1 - r.life / r.maxLife;
       r.r = 8 + (r.maxR - 8) * (1 - Math.pow(1 - k, 3));
+    }
+
+    for (let i = this.hitmarkers.length - 1; i >= 0; i--) {
+      const h = this.hitmarkers[i];
+      h.life -= dt;
+      if (h.life <= 0) this.hitmarkers.splice(i, 1);
     }
 
     for (let i = this.texts.length - 1; i >= 0; i--) {

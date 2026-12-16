@@ -13,21 +13,6 @@ function massCapAt(x, y) {
   return Infinity;
 }
 
-function outwardBiome(x, y) {
-  const d = Math.hypot(x, y) / WORLD.radius;
-  const idx = BIOMES.findIndex((b) => d >= b.inner && d < b.outer);
-  return BIOMES[Math.min(BIOMES.length - 1, idx + 1)];
-}
-
-function maxReachableRadius(mass) {
-  let maxR = WORLD.radius - 120;
-  for (let i = BIOMES.length - 1; i >= 1; i--) {
-    const b = BIOMES[i];
-    const gate = BIOME_GATES[b.id] || 0;
-    if (mass < gate) maxR = Math.min(maxR, b.inner * WORLD.radius - 40);
-  }
-  return Math.max(200, maxR);
-}
 
 function accessibleHome(bot) {
   const home = bot.ai.homeBiome;
@@ -36,13 +21,14 @@ function accessibleHome(bot) {
 }
 
 function clampGoal(bot, goal) {
-  const maxR = maxReachableRadius(bot.mass);
-  const d = Math.hypot(goal.x, goal.y);
-  if (d > maxR) {
-    const s = d > 1 ? maxR / d : 1;
-    goal.x *= s;
-    goal.y *= s;
-  }
+  const home = bot.ai.homeBiome;
+  const rIn = home.inner * WORLD.radius + 60;
+  const rOut = home.outer * WORLD.radius - 60;
+  const d = Math.hypot(goal.x, goal.y) || 1;
+  const c = Math.max(rIn, Math.min(rOut, d));
+  const s = c / d;
+  goal.x *= s;
+  goal.y *= s;
   return goal;
 }
 
@@ -50,7 +36,7 @@ export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 20;
+    this.desired = 15;
     this.trickleTimer = 0;
   }
 
@@ -163,14 +149,11 @@ export class BotManager {
         if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
           if (bot.mass <= cap) P.addProgress(bot, bot.ai.power, 1, null, bot);
         }
-        if (bot.mass > cap * 1.25 && Math.random() < 0.5) {
-          bot.ai.goal = clampGoal(bot, randomPointInBiome(outwardBiome(bot.x, bot.y)));
-          bot.ai.state = 'farm';
-        } else if (bot.mass < Math.min(targetMass, cap) * 0.6 && Math.random() < 0.5) {
+        if (bot.mass < Math.min(targetMass, cap) * 0.6 && Math.random() < 0.5) {
           bot.mass = Math.min(targetMass, cap, bot.mass + 30);
         }
         const current = biomeAt(bot.x, bot.y);
-        if (current.id !== bot.ai.homeBiome.id && bot.mass >= homeGate + 60 && Math.random() < 0.35) {
+        if (current.id !== bot.ai.homeBiome.id && Math.random() < 0.35) {
           bot.ai.goal = clampGoal(bot, randomPointInBiome(bot.ai.homeBiome));
           bot.ai.state = 'farm';
         }
@@ -187,7 +170,7 @@ export class BotManager {
         const prey = game.players.get(ai.targetId);
         if (!prey || !prey.alive || bot.mass < prey.mass * 1.15) {
           ai.state = 'farm'; ai.targetId = null;
-        } else if (Math.hypot(prey.x, prey.y) > maxReachableRadius(bot.mass)) {
+        } else if (biomeAt(prey.x, prey.y).id !== bot.ai.homeBiome.id) {
           ai.state = 'farm'; ai.targetId = null;
         } else {
           const d = Math.hypot(prey.x - bot.x, prey.y - bot.y);
