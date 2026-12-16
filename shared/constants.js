@@ -45,6 +45,17 @@ export const BIOME_GATES = { recif: 350, fosse: 800, glacier: 1800, courants: 35
 
 export const SHOT = { minMass: 70, minCost: 7, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2, costPct: 0.015 };
 
+export const TENTACLE = {
+  unlockMass: 700,
+  speed: 950,
+  baseRange: 500,
+  rangePerSqrt: 4,
+  drainRate: 8,
+  drainMassPct: 0.3,
+  drainPct: 0.8,
+  cd: 1.5,
+};
+
 export const ESSENCE_FOOD = { camouflage: 30, epines: 39, regen: 51, aimant: 66 };
 
 export const BIOME_MASS_CAP = { berceau: 250, recif: 600, fosse: 1400, glacier: 3000, courants: Infinity };
