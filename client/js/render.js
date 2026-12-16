@@ -413,6 +413,48 @@ export function drawWorld(ctx, state, cam, effects, t) {
   ctx.scale(zoom, zoom);
   ctx.translate(-cam.x, -cam.y);
 
+  for (const c of state.corpses.values()) {
+    const wob = Math.sin(t * 1.6 + c.id) * 0.03;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(wob);
+    ctx.globalAlpha = 0.14;
+    ctx.beginPath();
+    ctx.arc(0, 0, c.r * 1.25, 0, Math.PI * 2);
+    ctx.fillStyle = '#8a8f99';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+    ctx.fillStyle = `hsl(${c.hue}, 8%, 42%)`;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(18,22,28,0.7)';
+    ctx.stroke();
+    const er = c.r * 0.2;
+    const eo = c.r * 0.38;
+    ctx.strokeStyle = 'rgba(15,18,22,0.85)';
+    ctx.lineWidth = Math.max(2, c.r * 0.06);
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * eo - er, -c.r * 0.12 - er);
+      ctx.lineTo(sx * eo + er, -c.r * 0.12 + er);
+      ctx.moveTo(sx * eo + er, -c.r * 0.12 - er);
+      ctx.lineTo(sx * eo - er, -c.r * 0.12 + er);
+      ctx.stroke();
+    }
+    if (GFX !== 'perf') {
+      ctx.globalAlpha = 0.22 + 0.14 * Math.sin(t * 2.5 + c.id);
+      ctx.beginPath();
+      ctx.arc(0, 0, c.r * 1.45, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(205,210,220,0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
   for (const f of state.food.values()) {
     const bob = Math.sin(t * 2 + f.id % 10) * 2;
     ctx.beginPath();

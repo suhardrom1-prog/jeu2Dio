@@ -20,6 +20,7 @@ const state = {
   players: new Map(),
   food: new Map(),
   essences: new Map(),
+  corpses: new Map(),
   leaderboard: [],
   pending: null,
   playing: false,
@@ -205,6 +206,7 @@ function onMessage(msg) {
 
   state.food = mergeSmoothed(state.food, msg.food);
   state.essences = mergeSmoothed(state.essences, msg.essences);
+  state.corpses = new Map((msg.corpses || []).map((c) => [c.id, c]));
   state.shots = msg.shots || [];
   state.leaderboard = msg.leaderboard;
 
@@ -239,7 +241,7 @@ function handleEvent(ev) {
         effects.doFlash('#ffffff', 0.2);
         sfx.boom();
         effects.text(ev.x, ev.y - kr, '☠ ABSORBÉ !', '#ffd76b', 24);
-        effects.text(ev.x, ev.y - kr - 34, `+${ev.loot || 0} 🧬 au sol`, '#ffe9a8', 17);
+        effects.text(ev.x, ev.y - kr - 34, `+${ev.loot || 0} 🧬 à absorber`, '#ffe9a8', 17);
         showKillFeed(ev.victimName, ev.mass);
         showKillBanner(ev.victimName, ev.loot || 0);
       } else if (ev.victimId === state.youId) {
@@ -250,6 +252,14 @@ function handleEvent(ev) {
       } else if (nearCam(ev.x, ev.y)) {
         effects.addShake(5);
       }
+      break;
+    }
+    case 'absorb': {
+      if (ev.id !== state.youId || !state.you || !nearCam(ev.x, ev.y)) break;
+      sfx.pop(0.55 + Math.random() * 0.2);
+      effects.spiral(ev.x, ev.y, `hsl(${ev.hue},10%,72%)`, () => ({ x: state.you.x, y: state.you.y }), (tx, ty, color) => {
+        effects.burst(tx, ty, color, 5, 130, 2.4, 0.5);
+      });
       break;
     }
     case 'essence': {
@@ -585,7 +595,7 @@ let killFeedTimer = null;
 function showKillBanner(victimName, loot) {
   const el = document.getElementById('kill-banner');
   if (!el) return;
-  el.textContent = `☠ KILL ! ${victimName} (+${loot} 🧬 au sol)`;
+  el.textContent = `☠ KILL ! ${victimName} (+${loot} 🧬 à absorber)`;
   el.classList.remove('hidden');
   el.style.animation = 'none';
   void el.offsetWidth;

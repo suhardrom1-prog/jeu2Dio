@@ -18,6 +18,7 @@ export class Game {
     this.players = new Map();
     this.food = new Map();
     this.essences = new Map();
+    this.corpses = new Map();
     this.projectiles = new Map();
     this.pendingChoices = new Map();
     this.events = [];
@@ -220,6 +221,7 @@ export class Game {
     this.applyMagnets(organisms);
     this.eatFood(organisms);
     this.eatEssences(organisms);
+    this.absorbCorpses(organisms, dt);
     this.resolveOrganisms(organisms, dt);
     this.botManager.update(dt);
 
@@ -435,29 +437,55 @@ export class Game {
     if (victim.mass <= 50.5) this.finalizeKill(killer, victim);
   }
 
-  dropLoot(x, y, loot, hue) {
-    const n = Math.max(4, Math.min(40, Math.ceil(loot / 80)));
-    const value = loot / n;
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const d = Math.random() * 36;
-      const id = uid();
-      this.food.set(id, {
-        id, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d,
-        r: 5 + Math.min(9, Math.sqrt(value)),
-        color: `hsl(${hue},85%,68%)`, value, biome: biomeAt(x, y).id,
-        phase: Math.random() * Math.PI * 2,
-      });
+  spawnCorpse(victim) {
+    const id = uid();
+    this.corpses.set(id, {
+      id, x: victim.x, y: victim.y, hue: victim.hue, seed: victim.seed,
+      name: victim.name, mass: victim.mass,
+      r: radiusFromMass(victim.mass) * 0.9,
+      born: this.time, absorbAt: 0,
+    });
+  }
+
+  absorbCorpses(organisms, dt) {
+    for (const c of this.corpses.values()) {
+      if (this.time - c.born > 90) {
+        this.corpses.delete(c.id);
+        continue;
+      }
+      for (const p of organisms) {
+        if (c.mass <= 1) break;
+        const r = radiusFromMass(p.mass);
+        const dx = p.x - c.x, dy = p.y - c.y;
+        const reach = r + c.r;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        const rate = 10 + c.mass * 0.06;
+        const drained = Math.min(c.mass, rate * dt);
+        c.mass -= drained;
+        p.mass = Math.min(MASS_CAP, p.mass + drained);
+        if (this.time - c.absorbAt > 0.22) {
+          c.absorbAt = this.time;
+          this.pushEvent({
+            type: 'absorb', id: p.id, corpseId: c.id,
+            x: c.x, y: c.y, hue: c.hue, mass: Math.round(c.mass),
+          });
+        }
+      }
+      if (c.mass <= 1) {
+        this.corpses.delete(c.id);
+      } else {
+        c.r = radiusFromMass(c.mass) * 0.9;
+      }
     }
   }
 
   finalizeKill(killer, victim) {
     killer.kills += 1;
     const loot = victim.mass;
-    this.dropLoot(victim.x, victim.y, loot, victim.hue);
+    this.spawnCorpse(victim);
     victim.alive = false;
     victim.survivedAt = this.time;
-    victim.respawnAt = this.time + (victim.isBot ? 15 : 0);
+    victim.respawnAt = this.time + (victim.isBot ? 25 : 0);
     this.pushEvent({
       type: 'kill', killerId: killer.id, victimId: victim.id,
       killerName: killer.name, victimName: victim.name, x: victim.x, y: victim.y,
@@ -554,6 +582,14 @@ export class Game {
     for (const s of this.projectiles.values()) {
       if (inRange(s, VIEW)) shots.push({ id: s.id, x: Math.round(s.x), y: Math.round(s.y), r: Math.round((6 + Math.sqrt(s.mass)) * 10) / 10, hue: s.hue });
     }
+    const corpses = [];
+    for (const c of this.corpses.values()) {
+      if (inRange(c, VIEW + 600)) corpses.push({
+        id: c.id, x: Math.round(c.x), y: Math.round(c.y),
+        r: Math.round(c.r * 10) / 10, hue: c.hue, seed: c.seed,
+        mass: Math.round(c.mass),
+      });
+    }
     const pending = this.pendingChoices.get(me.id) || null;
     return {
       t: this.time,
@@ -568,7 +604,7 @@ export class Game {
         seed: me.seed,
       },
       players: this.visibleList(me),
-      food, essences, shots,
+      food, essences, shots, corpses,
       events: client.unsentEvents.splice(0, client.unsentEvents.length),
       leaderboard: this.leaderboard(),
       pending,
