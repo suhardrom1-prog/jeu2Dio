@@ -21,6 +21,7 @@ export class Game {
     this.projectiles = new Map();
     this.pendingChoices = new Map();
     this.events = [];
+    this.paused = false;
     this.time = 0;
     this.botManager = new BotManager(this);
     for (let i = 0; i < FOOD_TARGET; i++) this.spawnFood();
@@ -137,6 +138,7 @@ export class Game {
   }
 
   tick(dt) {
+    if (this.paused) return;
     this.time += dt;
     const organisms = [...this.players.values()].filter((p) => p.alive);
 
@@ -365,7 +367,7 @@ export class Game {
         const dx = p.x - s.x, dy = p.y - s.y;
         if (dx * dx + dy * dy > rr * rr) continue;
         const dmg = s.mass * s.dmgMult;
-        this.pushEvent({ type: 'shotHit', id: p.id, ownerId: s.owner, x: s.x, y: s.y, hue: s.hue });
+        this.pushEvent({ type: 'shotHit', id: p.id, ownerId: s.owner, x: s.x, y: s.y, hue: s.hue, dmg: Math.round(dmg) });
         this.projectiles.delete(s.id);
         if (owner && p.mass - dmg <= 55) {
           this.finalizeKill(owner, p);

@@ -73,18 +73,22 @@ addEventListener('keydown', (e) => {
     const inGame = state.playing && state.you && state.you.alive !== false;
     settingsOverlay.classList.toggle('hidden');
     settingsOverlay.classList.toggle('at-menu', !inGame);
+    syncPause();
   }
 });
 
 document.getElementById('resume-btn').addEventListener('click', () => {
   settingsOverlay.classList.add('hidden');
+  syncPause();
 });
 document.getElementById('settings-close').addEventListener('click', () => {
   settingsOverlay.classList.add('hidden');
+  syncPause();
 });
 document.getElementById('settings-btn').addEventListener('click', () => {
   settingsOverlay.classList.remove('hidden');
   settingsOverlay.classList.add('at-menu');
+  syncPause();
 });
 document.getElementById('fullscreen-btn').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -313,7 +317,10 @@ function handleEvent(ev) {
     }
     case 'shotHit': {
       if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 10, 200, 3);
-      if (ev.ownerId === state.youId) effects.hitmarker(ev.x, ev.y);
+      if (ev.ownerId === state.youId) {
+        effects.hitmarker(ev.x, ev.y);
+        if (ev.dmg) effects.text(ev.x, ev.y - 20, `-${ev.dmg}`, '#ff8080', 17);
+      }
       if (ev.id === state.youId && state.you) {
         effects.doFlash('#ff4040', 0.1);
         effects.addShake(4);
@@ -352,10 +359,22 @@ function handleEvent(ev) {
   }
 }
 
+function setPaused(v) {
+  if (state.paused === v) return;
+  state.paused = v;
+  net.send({ type: 'pause', paused: v });
+}
+
+function syncPause() {
+  const inGame = state.playing && state.you && state.you.alive !== false;
+  setPaused(inGame && (!settingsOverlay.classList.contains('hidden') || !!state.pending));
+}
+
 function handlePending(pending) {
   state.pending = pending;
   if (!pending) {
     choiceOverlay.classList.add('hidden');
+    syncPause();
     return;
   }
   const def = POWERS[pending.power];
@@ -384,6 +403,7 @@ function chooseMod(modId) {
   net.send({ type: 'choose', power: state.pending.power, mod: modId });
   state.pending = null;
   choiceOverlay.classList.add('hidden');
+  syncPause();
 }
 
 function showDeath() {
@@ -634,6 +654,15 @@ function escapeHtml(s) {
 function frame(now) {
   const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+
+  if (state.paused) {
+    drawWorld(ctx, state, { ...cam, zoom: cam.zoom * dpr }, effects, animT);
+    drawMinimap(mctx, state);
+    updateHud(0);
+    requestAnimationFrame(frame);
+    return;
+  }
+
   effects.update(rawDt);
   animT += rawDt * effects.timeScale;
 
