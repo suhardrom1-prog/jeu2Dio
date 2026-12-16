@@ -1,8 +1,8 @@
-export const WORLD = { radius: 7600 };
+export const WORLD = { radius: 9500 };
 
 export const BIOMES = [
-  { id: 'berceau', name: 'Le Berceau', inner: 0.0, outer: 0.30, bg: '#0d2b3d', accent: '#4de3ff', foodColor: '#9de8ff', foodValue: 3, essence: null },
-  { id: 'recif', name: 'Récif de Corail', inner: 0.30, outer: 0.55, bg: '#0e2b28', accent: '#3ddbb8', foodColor: '#9df0dd', foodValue: 4, essence: 'camouflage' },
+  { id: 'berceau', name: 'Le Berceau', inner: 0.0, outer: 0.22, bg: '#0d2b3d', accent: '#4de3ff', foodColor: '#9de8ff', foodValue: 3, essence: null },
+  { id: 'recif', name: 'Récif de Corail', inner: 0.22, outer: 0.55, bg: '#0e2b28', accent: '#3ddbb8', foodColor: '#9df0dd', foodValue: 4, essence: 'camouflage' },
   { id: 'fosse', name: 'Fosse Thermale', inner: 0.55, outer: 0.78, bg: '#33160d', accent: '#ff7a45', foodColor: '#ffb08a', foodValue: 6, essence: 'epines' },
   { id: 'glacier', name: 'Glacier Gelé', inner: 0.78, outer: 0.92, bg: '#0d2135', accent: '#7fd6ff', foodColor: '#bfeaff', foodValue: 8, essence: 'regen' },
   { id: 'courants', name: 'Les Courants', inner: 0.92, outer: 1.0, bg: '#2b2410', accent: '#ffd76b', foodColor: '#ffe9a8', foodValue: 12, essence: 'aimant' },
@@ -63,5 +63,5 @@ export function tierFromCount(tiers, count) {
 }
 
 export function radiusFromMass(mass) {
-  return 14 + 1.5 * Math.sqrt(mass);
+  return 14 + 1.75 * Math.sqrt(mass);
 }
