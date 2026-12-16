@@ -717,6 +717,23 @@ function updateHud(dt) {
       const md = def.modifiers.find((x) => x.id === m);
       return md ? `<span class="p-mod">${md.name}</span>` : '';
     }).join('');
+    let cd = 0, cdTotal = 1;
+    if (id === 'turbo' && tier > 0) {
+      cd = Math.max(0, you.turboCd || 0);
+      let total = TURBO.cd - TURBO.cdPerTier * tier;
+      if ((orb.mods || []).includes('recharge')) total -= 3;
+      cdTotal = Math.max(TURBO.cdMin, total);
+    } else if (id === 'regen' && (orb.mods || []).includes('carapace')) {
+      cd = Math.max(0, you.shieldCd || 0);
+      cdTotal = 20;
+    }
+    let cdHtml = '';
+    if (cd > 0) {
+      const C = 2 * Math.PI * 15;
+      const frac = Math.max(0, Math.min(1, cd / cdTotal));
+      const secs = cd >= 10 ? Math.ceil(cd) : (Math.ceil(cd * 10) / 10).toFixed(1);
+      cdHtml = `<div class="p-cd"><svg viewBox="0 0 36 36"><circle class="p-cd-bg" cx="18" cy="18" r="15"/><circle cx="18" cy="18" r="15" style="stroke:${def.color};stroke-dasharray:${C.toFixed(2)};stroke-dashoffset:${(C * (1 - frac)).toFixed(2)}"/></svg><span>${secs}</span></div>`;
+    }
     phtml += `<div class="power-slot" style="border-color:${def.color}44">
       <div class="p-head">
         <span class="p-dot" style="background:${def.color};color:${def.color}"></span>
@@ -725,6 +742,7 @@ function updateHud(dt) {
       </div>
       <div class="p-bar"><div class="p-fill" style="width:${frac * 100}%;background:${def.color}"></div></div>
       ${mods ? `<div class="p-mods">${mods}</div>` : ''}
+      ${cdHtml}
     </div>`;
   }
   bar.innerHTML = phtml;
