@@ -43,7 +43,7 @@ export const TIERS = ['I', 'II', 'III', 'IV', 'V'];
 
 export const BIOME_GATES = { recif: 350, fosse: 800, glacier: 1800, courants: 3500 };
 
-export const SHOT = { minMass: 70, minCost: 7, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2, costPct: 0.015 };
+export const SHOT = { minMass: 150, minCost: 7, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2, costPct: 0.015 };
 
 export const TENTACLE = {
   unlockMass: 700,

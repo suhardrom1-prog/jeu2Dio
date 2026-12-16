@@ -13,6 +13,12 @@ const menu = document.getElementById('menu');
 const deathOverlay = document.getElementById('death');
 const choiceOverlay = document.getElementById('choice');
 const settingsOverlay = document.getElementById('settings');
+const tutorialOverlay = document.getElementById('tutorial');
+const tutorialTitle = document.getElementById('tutorial-title');
+const tutorialText = document.getElementById('tutorial-text');
+const tutorialOk = document.getElementById('tutorial-ok');
+const tutorialAgain = document.getElementById('tutorial-again');
+const tutorialMenu = document.getElementById('tutorial-menu');
 
 const state = {
   youId: null,
@@ -26,6 +32,7 @@ const state = {
   playing: false,
   peakMass: 60,
   deathShown: false,
+  tutorial: null,
 };
 
 const cam = { x: 0, y: 0, zoom: 0.8, shakeX: 0, shakeY: 0 };
@@ -144,6 +151,7 @@ nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') startGame(
 document.getElementById('respawn-btn').addEventListener('click', () => {
   deathOverlay.classList.add('hidden');
   state.deathShown = false;
+  closeTutorial();
   net.send({ type: 'respawn' });
 });
 
@@ -162,6 +170,7 @@ function onMessage(msg) {
     state.youId = msg.id;
     state.playing = true;
     state.deathShown = false;
+    closeTutorial();
     menu.classList.add('hidden');
     hud.classList.remove('hidden');
     deathOverlay.classList.add('hidden');
@@ -400,6 +409,10 @@ function handleEvent(ev) {
       }
       break;
     }
+    case 'hint': {
+      if (ev.id === state.youId) showTutorial(ev.key);
+      break;
+    }
     case 'gate': {
       if (ev.id === state.youId && state.you) {
         effects.addShake(5);
@@ -426,8 +439,53 @@ function setPaused(v) {
 
 function syncPause() {
   const inGame = state.playing && state.you && state.you.alive !== false;
-  setPaused(inGame && (!settingsOverlay.classList.contains('hidden') || !!state.pending));
+  setPaused(inGame && (!settingsOverlay.classList.contains('hidden') || !!state.pending || !!state.tutorial));
 }
+
+const TUTORIALS = {
+  tir: {
+    title: '🎯 Tir de masse débloqué !',
+    text: 'Maintiens le clic gauche pour projeter des boules de masse légèrement guidées vers tes ennemis. Chaque tir te coûte un peu de masse, mais touche à distance — parfait pour affaiblir une proie avant de l\'absorber !',
+    again: false,
+  },
+  tent: {
+    title: '🐙 Tentacule débloquée !',
+    text: 'Maintiens le clic droit : ton organisme s\'arrête et une tentacule pousse vers ta souris. Elle s\'accroche toute seule au premier ennemi touché ! Une fois accrochée, tu peux rebouger : elle aspire sa masse — mais reste à portée, sinon elle casse !',
+    again: false,
+  },
+  max: {
+    title: '👑 Bactérie la plus puissante !',
+    text: 'Tu as atteint 25 000 🧬 : tu es devenu l\'organisme le plus redoutable de la boîte de Pétri. Tu as accompli ton devoir… La suite t\'appartient : recommence l\'aventure ou retourne au menu, champion. 🧬',
+    again: true,
+  },
+};
+
+function showTutorial(key) {
+  const def = TUTORIALS[key];
+  if (!def || state.tutorial === key) return;
+  state.tutorial = key;
+  tutorialTitle.textContent = def.title;
+  tutorialText.textContent = def.text;
+  tutorialOk.classList.toggle('hidden', def.again);
+  tutorialAgain.classList.toggle('hidden', !def.again);
+  tutorialMenu.classList.toggle('hidden', !def.again);
+  tutorialOverlay.classList.remove('hidden');
+  if (key === 'max') sfx.tier();
+  syncPause();
+}
+
+function closeTutorial() {
+  state.tutorial = null;
+  tutorialOverlay.classList.add('hidden');
+  syncPause();
+}
+
+tutorialOk.addEventListener('click', closeTutorial);
+tutorialAgain.addEventListener('click', () => {
+  closeTutorial();
+  net.send({ type: 'respawn' });
+});
+tutorialMenu.addEventListener('click', () => location.reload());
 
 function handlePending(pending) {
   state.pending = pending;
