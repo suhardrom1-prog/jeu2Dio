@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT, ESSENCE_FOOD } from '../shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT, ESSENCE_FOOD, TENTACLE } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssenceBiome } from './map.js';
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
@@ -65,6 +65,7 @@ export class Game {
       mass: 60, hue: Math.floor(Math.random() * 360),
       aim: { x: spawn.x, y: spawn.y },
       dashRequested: false, dashCd: 0, fireHeld: false, fireCd: 0,
+      tent: null, tentHeld: false, tentCd: 0,
       shieldCd: 0, poison: 0, alive: true, respawnAt: 0, unlockedGates: {},
       grazeAt: 0, spikesEvtAt: 0, venomEvtAt: 0,
       powers: {}, seed: Math.random() * 100,
@@ -106,6 +107,7 @@ export class Game {
     p.x = spawn.x; p.y = spawn.y; p.vx = 0; p.vy = 0;
     p.mass = 60; p.alive = true; p.poison = 0; p.dashCd = 0; p.shieldCd = 0;
     p.fireCd = 0; p.fireHeld = false;
+    p.tent = null; p.tentHeld = false; p.tentCd = 0;
     p.grazeAt = 0; p.spikesEvtAt = 0; p.venomEvtAt = 0;
     p.peakMass = 60; p.joinedAt = this.time; p.kills = 0;
     for (const id of Object.keys(POWERS)) {
@@ -147,12 +149,17 @@ export class Game {
       p.dashCd = Math.max(0, p.dashCd - dt);
       p.shieldCd = Math.max(0, p.shieldCd - dt);
       p.fireCd = Math.max(0, p.fireCd - dt);
+      p.tentCd = Math.max(0, p.tentCd - dt);
       const r = radiusFromMass(p.mass);
       const speed = this.baseSpeed(p);
 
+      const growing = p.tent && p.tent.state === 'grow';
       let dx = p.aim.x - p.x, dy = p.aim.y - p.y;
       const d = Math.hypot(dx, dy);
-      if (d > 4) {
+      if (growing) {
+        p.vx -= p.vx * Math.min(1, 10 * dt);
+        p.vy -= p.vy * Math.min(1, 10 * dt);
+      } else if (d > 4) {
         dx /= d; dy /= d;
         const desiredVx = dx * speed, desiredVy = dy * speed;
         const k = 1 - Math.exp(-6 * dt);
@@ -216,6 +223,7 @@ export class Game {
         this.fireShot(p, p.eyeAngle, {});
       }
     }
+    this.updateTentacles(organisms, dt);
     this.updateProjectiles(organisms, dt);
 
     this.applyMagnets(organisms);
@@ -327,6 +335,87 @@ export class Game {
     });
     const s = this.projectiles.get(id);
     this.pushEvent({ type: 'shot', id: p.id, x: s.x, y: s.y, hue: p.hue });
+  }
+
+  tentRange(p) {
+    return TENTACLE.baseRange + TENTACLE.rangePerSqrt * Math.sqrt(p.mass);
+  }
+
+  breakTentacle(p, reason, emit = true) {
+    if (!p.tent) return;
+    const t = p.tent;
+    let x = t.tipX, y = t.tipY;
+    if (t.state === 'attached') {
+      const target = this.players.get(t.targetId);
+      if (target) { x = target.x; y = target.y; }
+    }
+    p.tent = null;
+    p.tentCd = TENTACLE.cd;
+    if (emit) this.pushEvent({ type: 'tentBreak', id: p.id, x, y, hue: p.hue, reason });
+  }
+
+  updateTentacles(organisms, dt) {
+    for (const p of organisms) {
+      if (p.tent) {
+        const t = p.tent;
+        if (t.state === 'grow') {
+          if (!p.tentHeld) {
+            this.breakTentacle(p, 'cancel');
+            continue;
+          }
+          const dx = p.aim.x - p.x, dy = p.aim.y - p.y;
+          const d = Math.hypot(dx, dy) || 1;
+          t.dirX = dx / d; t.dirY = dy / d;
+          t.len = Math.min(this.tentRange(p), t.len + TENTACLE.speed * dt);
+          t.tipX = p.x + t.dirX * t.len;
+          t.tipY = p.y + t.dirY * t.len;
+          for (const q of organisms) {
+            if (q === p) continue;
+            const rr = radiusFromMass(q.mass);
+            const dx2 = q.x - t.tipX, dy2 = q.y - t.tipY;
+            if (dx2 * dx2 + dy2 * dy2 <= rr * rr) {
+              t.state = 'attached';
+              t.targetId = q.id;
+              t.drainAt = 0;
+              this.pushEvent({ type: 'tentAttach', id: p.id, targetId: q.id, x: q.x, y: q.y, hue: p.hue });
+              break;
+            }
+          }
+        } else {
+          const target = this.players.get(t.targetId);
+          if (!target || !target.alive) {
+            this.breakTentacle(p, 'gone');
+            continue;
+          }
+          if (Math.hypot(p.x - target.x, p.y - target.y) > this.tentRange(p)) {
+            this.breakTentacle(p, 'far');
+            continue;
+          }
+          const rate = TENTACLE.drainRate + target.mass * TENTACLE.drainMassPct;
+          const drained = Math.min(target.mass - 50, rate * dt);
+          if (drained > 0) {
+            target.mass -= drained;
+            p.mass = Math.min(MASS_CAP, p.mass + drained * TENTACLE.drainPct);
+            p.peakMass = Math.max(p.peakMass, p.mass);
+            if (this.time - (t.drainAt || 0) > 0.3) {
+              t.drainAt = this.time;
+              this.pushEvent({
+                type: 'tentDrain', id: p.id, targetId: target.id,
+                x: target.x, y: target.y, dmg: Math.round(drained),
+              });
+            }
+            if (target.mass <= 50.5) {
+              this.finalizeKill(p, target);
+              this.breakTentacle(p, 'kill', false);
+              continue;
+            }
+          }
+        }
+      } else if (p.tentHeld && p.tentCd <= 0 && p.mass >= TENTACLE.unlockMass) {
+        p.tent = { state: 'grow', len: 8, tipX: p.x, tipY: p.y, dirX: 0, dirY: 0, targetId: null };
+        this.pushEvent({ type: 'tentStart', id: p.id, x: p.x, y: p.y, hue: p.hue });
+      }
+    }
   }
 
   updateProjectiles(organisms, dt) {
@@ -545,12 +634,17 @@ export class Game {
         list.push({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), far: true });
         continue;
       }
-      const alpha = isMe ? 1 : P.effectiveAlpha(p);
+      const alpha = (isMe || p.tent) ? 1 : P.effectiveAlpha(p);
       const orbs = [];
       for (const powerId of Object.keys(POWERS)) {
         const pw = p.powers[powerId];
         if (pw && pw.tier > 0) orbs.push({ id: powerId, tier: pw.tier });
       }
+      const tent = p.tent ? {
+        st: p.tent.state === 'grow' ? 0 : 1,
+        tx: Math.round(p.tent.tipX), ty: Math.round(p.tent.tipY),
+        tgt: p.tent.state === 'attached' ? p.tent.targetId : undefined,
+      } : undefined;
       list.push({
         id: p.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
         vx: Math.round(p.vx), vy: Math.round(p.vy),
@@ -558,7 +652,7 @@ export class Game {
         hue: p.hue, name: p.name, mass: Math.round(p.mass),
         eye: Math.round(p.eyeAngle * 100) / 100,
         camo: Math.round(alpha * 100) / 100,
-        orbs, poison: p.poison > 0, seed: p.seed, isBot: p.isBot,
+        orbs, poison: p.poison > 0, seed: p.seed, isBot: p.isBot, tent,
       });
     }
     return list;
@@ -602,6 +696,12 @@ export class Game {
         survived: Math.round(me.alive ? this.time - me.joinedAt : me.survivedAt - me.joinedAt || 0),
         orbs: Object.keys(POWERS).map((id) => ({ id, ...me.powers[id] })),
         seed: me.seed,
+        tent: me.tent ? {
+          st: me.tent.state === 'grow' ? 0 : 1,
+          tx: Math.round(me.tent.tipX), ty: Math.round(me.tent.tipY),
+          tgt: me.tent.state === 'attached' ? me.tent.targetId : undefined,
+          range: Math.round(this.tentRange(me)),
+        } : null,
       },
       players: this.visibleList(me),
       food, essences, shots, corpses,

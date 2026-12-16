@@ -77,6 +77,7 @@ wss.on('connection', (ws) => {
       }
       if (msg.dash) p.dashRequested = true;
       p.fireHeld = !!msg.fire;
+      p.tentHeld = !!msg.tent;
     } else if (msg.type === 'choose') {
       game.choose(p, msg.power, msg.mod);
     } else if (msg.type === 'respawn') {

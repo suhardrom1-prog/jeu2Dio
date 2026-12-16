@@ -1,6 +1,6 @@
 import { Game } from '../server/game.js';
 import { FOOD_TARGET, } from '../server/game.js';
-import { POWERS, WORLD } from '../shared/constants.js';
+import { POWERS, WORLD, TENTACLE } from '../shared/constants.js';
 
 function assert(cond, msg) {
   if (!cond) {
@@ -87,6 +87,35 @@ assert(snap.leaderboard.length > 0, 'leaderboard rempli');
 
 for (let i = 0; i < 500; i++) game.tick(0.033);
 assert([...game.players.values()].every((x) => Number.isFinite(x.x) && Number.isFinite(x.y) && Number.isFinite(x.mass)), 'simulation stable (pas de NaN)');
+
+const tentP = game.addPlayer('Tentacule', null, false);
+tentP.mass = 2000;
+const tentQ = game.addPlayer('Proie', null, true);
+tentQ.mass = 400;
+tentP.x = 0; tentP.y = 0; tentP.aim = { x: 300, y: 0 };
+tentQ.x = 300; tentQ.y = 0;
+tentP.tentHeld = true;
+game.updateTentacles([tentP, tentQ], 0.033);
+assert(tentP.tent && tentP.tent.state === 'grow', 'tentacule déployée au clic droit (masse ≥ 700)');
+const growX = tentP.x, growY = tentP.y;
+for (let i = 0; i < 30 && tentP.tent.state === 'grow'; i++) {
+  game.updateTentacles([tentP, tentQ], 0.033);
+}
+assert(tentP.tent.state === 'attached' && tentP.tent.targetId === tentQ.id, 'tentacule s\'accroche au contact');
+tentQ.vx = 400; tentQ.vy = 0;
+const q0 = tentQ.mass, tp0 = tentP.mass;
+for (let i = 0; i < 60; i++) {
+  tentQ.x += tentQ.vx * 0.033;
+  game.updateTentacles([tentP, tentQ], 0.033);
+}
+assert(tentQ.mass < q0 && tentP.mass > tp0, 'tentacule accrochée draine la proie');
+tentQ.x = tentP.x + game.tentRange(tentP) + 300; tentQ.y = tentP.y;
+game.updateTentacles([tentP, tentQ], 0.033);
+assert(tentP.tent === null && tentP.tentCd > 0, 'tentacule casse si trop loin');
+tentP.mass = 500;
+tentP.tentCd = 0; tentP.tentHeld = true;
+game.updateTentacles([tentP, tentQ], 0.033);
+assert(tentP.tent === null, 'tentacule verrouillée sous 700 de masse');
 
 console.log('\n🧬 Tous les tests simulation passent.');
 process.exit(0);

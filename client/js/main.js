@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, POWERS, TIERS, tierFromCount, SHOT } from '/shared/constants.js';
+import { WORLD, BIOMES, POWERS, TIERS, tierFromCount, SHOT, TENTACLE } from '/shared/constants.js';
 import { Net } from './net.js';
 import { Effects } from './effects.js';
 import { sfx } from './audio.js';
@@ -45,6 +45,7 @@ let inputTimer = 0;
 let lastBiomeId = null;
 let dashQueued = false;
 let firing = false;
+let tentHeld = false;
 
 const dpr = Math.min(1.5, window.devicePixelRatio || 1);
 
@@ -62,8 +63,18 @@ addEventListener('resize', resize);
 resize();
 
 addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-addEventListener('mousedown', (e) => { if (e.target === canvas) { if (e.button === 0) firing = true; else dashQueued = true; } });
-addEventListener('mouseup', (e) => { if (e.button === 0) firing = false; });
+addEventListener('mousedown', (e) => {
+  if (e.target !== canvas) return;
+  if (e.button === 0) firing = true;
+  else if (e.button === 2) tentHeld = true;
+  else dashQueued = true;
+});
+addEventListener('mouseup', (e) => {
+  if (e.button === 0) firing = false;
+  else if (e.button === 2) tentHeld = false;
+});
+addEventListener('contextmenu', (e) => { if (e.target === canvas) e.preventDefault(); });
+addEventListener('blur', () => { firing = false; tentHeld = false; });
 addEventListener('keydown', (e) => {
   if (e.code === 'Space') { dashQueued = true; e.preventDefault(); }
   if (state.pending && (e.code === 'Digit1' || e.code === 'Digit2')) {
@@ -353,6 +364,42 @@ function handleEvent(ev) {
       }
       break;
     }
+    case 'tentStart': {
+      if (nearCam(ev.x, ev.y)) {
+        effects.ring(ev.x, ev.y, `hsl(${ev.hue},70%,60%)`, 90, 0.4, 3);
+        sfx.dash();
+      }
+      break;
+    }
+    case 'tentAttach': {
+      if (nearCam(ev.x, ev.y)) {
+        effects.burst(ev.x, ev.y, `hsl(${ev.hue},75%,62%)`, 16, 240, 3.2, 0.5);
+        effects.ring(ev.x, ev.y, `hsl(${ev.hue},75%,66%)`, 120, 0.45, 4);
+        sfx.shield();
+      }
+      if (ev.targetId === state.youId) {
+        effects.addShake(6);
+        effects.text(ev.x, ev.y - 40, '🐙 Accroché !', `hsl(${ev.hue},75%,70%)`, 16);
+      }
+      break;
+    }
+    case 'tentDrain': {
+      if (ev.id === state.youId && state.you && nearCam(ev.x, ev.y)) {
+        effects.spiral(ev.x, ev.y, `hsl(${ev.hue},70%,58%)`, () => ({ x: state.you.x, y: state.you.y }), (tx, ty, color) => {
+          effects.burst(tx, ty, color, 4, 110, 2.2, 0.4);
+        });
+      }
+      break;
+    }
+    case 'tentBreak': {
+      if (nearCam(ev.x, ev.y)) {
+        effects.burst(ev.x, ev.y, 'rgba(170,175,185,0.8)', 10, 160, 2.6, 0.45);
+        if (ev.reason === 'far' && ev.id === state.youId) {
+          effects.text(ev.x, ev.y - 30, 'Tentacule cassée !', '#aab', 15);
+        }
+      }
+      break;
+    }
     case 'gate': {
       if (ev.id === state.youId && state.you) {
         effects.addShake(5);
@@ -518,7 +565,11 @@ function sendInput(dt) {
     state.shotHintAt = performance.now();
     effects.text(you.x, you.y - you.r - 24, `🧬 ${SHOT.minMass} requis pour tirer`, '#ffd76b', 15);
   }
-  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued, fire: firing });
+  if (tentHeld && you && you.mass < TENTACLE.unlockMass && performance.now() - (state.tentHintAt || 0) > 1500) {
+    state.tentHintAt = performance.now();
+    effects.text(you.x, you.y - you.r - 24, `🐙 Tentacule : ${TENTACLE.unlockMass} 🧬 requis`, '#8a8f99', 15);
+  }
+  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued, fire: firing, tent: tentHeld });
   dashQueued = false;
 }
 

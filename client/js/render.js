@@ -403,6 +403,39 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   }
 }
 
+function drawTentacle(ctx, x0, y0, x1, y1, hue, t, attached) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  if (len < 4) return;
+  const nx = -dy / len, ny = dx / len;
+  const segs = GFX === 'perf' ? 8 : 14;
+  const base = 7;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  for (let i = 1; i <= segs; i++) {
+    const f = i / segs;
+    const px = x0 + dx * f;
+    const py = y0 + dy * f;
+    const amp = Math.sin(f * Math.PI) * (5 + len * 0.015);
+    const off = Math.sin(t * 7 - f * 5) * amp * f;
+    ctx.lineTo(px + nx * off, py + ny * off);
+  }
+  ctx.strokeStyle = `hsl(${hue}, 65%, 48%)`;
+  ctx.lineWidth = base;
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.9;
+  ctx.stroke();
+  ctx.strokeStyle = `hsl(${hue}, 75%, 66%)`;
+  ctx.lineWidth = base * 0.45;
+  ctx.globalAlpha = attached ? 1 : 0.7;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.arc(x1, y1, attached ? 5 + 1.6 * Math.sin(t * 9) : 4, 0, Math.PI * 2);
+  ctx.fillStyle = `hsl(${hue}, 80%, 70%)`;
+  ctx.fill();
+}
+
 export function drawWorld(ctx, state, cam, effects, t) {
   const zoom = cam.zoom;
   drawBackground(ctx, cam, zoom, t, state.you ? state.you.mass : 0);
@@ -569,6 +602,15 @@ export function drawWorld(ctx, state, cam, effects, t) {
   const list = [...state.players.values()].sort((a, b) => a.r - b.r);
   const cone = state.you ? { x: state.you.x, y: state.you.y, angle: state.you.eye || 0 } : null;
   if (state.you && state.you.alive !== false) drawVisionCone(ctx, state.you, zoom);
+  for (const p of list) {
+    if (p.far || !p.tent) continue;
+    let tx = p.tent.tx, ty = p.tent.ty;
+    if (p.tent.tgt !== undefined) {
+      const tgt = state.players.get(p.tent.tgt);
+      if (tgt) { tx = tgt.x; ty = tgt.y; }
+    }
+    drawTentacle(ctx, p.x, p.y, tx, ty, p.hue, t, p.tent.st === 1);
+  }
   for (const p of list) {
     if (p.far) continue;
     drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0, cone);
