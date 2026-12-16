@@ -81,11 +81,14 @@ wss.on('connection', (ws) => {
       game.choose(p, msg.power, msg.mod);
     } else if (msg.type === 'respawn') {
       if (!p.alive) game.respawn(p);
+    } else if (msg.type === 'pause') {
+      game.paused = !!msg.paused;
     }
   });
 
   ws.on('close', () => {
     if (client.player) game.removePlayer(client.player.id);
+    if (![...clients.values()].some((c) => c.player)) game.paused = false;
     clients.delete(client);
   });
 });
