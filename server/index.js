@@ -76,6 +76,7 @@ wss.on('connection', (ws) => {
         p.aim = { x: msg.aim.x * s, y: msg.aim.y * s };
       }
       if (msg.dash) p.dashRequested = true;
+      if (msg.turbo) game.requestTurbo(p);
       p.fireHeld = !!msg.fire;
       p.tentHeld = !!msg.tent;
     } else if (msg.type === 'choose') {

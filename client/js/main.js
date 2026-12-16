@@ -51,6 +51,7 @@ let hudTimer = 0;
 let inputTimer = 0;
 let lastBiomeId = null;
 let dashQueued = false;
+let turboQueued = false;
 let firing = false;
 let tentHeld = false;
 
@@ -84,6 +85,7 @@ addEventListener('contextmenu', (e) => { if (e.target === canvas) e.preventDefau
 addEventListener('blur', () => { firing = false; tentHeld = false; });
 addEventListener('keydown', (e) => {
   if (e.code === 'Space') { dashQueued = true; e.preventDefault(); }
+  if (e.code === 'KeyT') turboQueued = true;
   if (state.pending && (e.code === 'Digit1' || e.code === 'Digit2')) {
     const idx = e.code === 'Digit1' ? 0 : 1;
     const opt = state.pending.options[idx];
@@ -188,10 +190,10 @@ function onMessage(msg) {
   you.alive = sy.alive;
   you.orbs = sy.orbs;
   you.hue = sy.hue;
-  you.camo = 1;
   you.r = sy.r;
   you.dashCd = sy.dashCd;
   you.shieldCd = sy.shieldCd;
+  you.turboCd = sy.turboCd;
   you.poison = sy.poison;
   you.kills = sy.kills;
   you.peak = sy.peak;
@@ -413,6 +415,17 @@ function handleEvent(ev) {
       if (ev.id === state.youId) showTutorial(ev.key);
       break;
     }
+    case 'turbo': {
+      if (nearCam(ev.x, ev.y)) {
+        effects.burst(ev.x, ev.y, '#b06bff', 22, 320, 3.5, 0.5);
+        effects.ring(ev.x, ev.y, '#b06bff', 110, 0.4, 4);
+        sfx.dash();
+      }
+      if (ev.id === state.youId) {
+        effects.text(ev.x, ev.y - 50, '⚡ TURBO !', '#b06bff', 20);
+      }
+      break;
+    }
     case 'gate': {
       if (ev.id === state.youId && state.you) {
         effects.addShake(5);
@@ -442,6 +455,33 @@ function syncPause() {
   setPaused(inGame && (!settingsOverlay.classList.contains('hidden') || !!state.pending || !!state.tutorial));
 }
 
+const TUTORIAL_ART = {
+  tir: `<svg viewBox="0 0 200 96">
+    <circle cx="46" cy="48" r="24" fill="rgba(77,227,255,0.35)" stroke="#4de3ff" stroke-width="2.5"/>
+    <circle cx="54" cy="44" r="5" fill="#fff"/>
+    <path d="M72 48 Q110 34 148 44" stroke="rgba(255,215,107,0.6)" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+    <circle cx="152" cy="45" r="7" fill="#ffd76b"/>
+    <circle cx="152" cy="45" r="12" fill="rgba(255,215,107,0.18)"/>
+    <circle cx="172" cy="48" r="16" fill="rgba(255,107,125,0.25)" stroke="#ff6b7d" stroke-width="2"/>
+    <text x="100" y="88" fill="#8a93b8" font-size="11" text-anchor="middle">clic gauche maintenu</text>
+  </svg>`,
+  tent: `<svg viewBox="0 0 200 96">
+    <circle cx="40" cy="50" r="22" fill="rgba(77,227,255,0.35)" stroke="#4de3ff" stroke-width="2.5"/>
+    <path d="M60 48 C 95 30, 110 70, 145 52" stroke="rgba(176,107,255,0.9)" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M60 48 C 95 30, 110 70, 145 52" stroke="rgba(220,180,255,0.7)" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <circle cx="152" cy="50" r="17" fill="rgba(255,107,125,0.25)" stroke="#ff6b7d" stroke-width="2"/>
+    <circle cx="147" cy="46" r="4" fill="#fff"/>
+    <text x="100" y="88" fill="#8a93b8" font-size="11" text-anchor="middle">clic droit maintenu</text>
+  </svg>`,
+  max: `<svg viewBox="0 0 200 96">
+    <circle cx="100" cy="54" r="28" fill="rgba(255,215,107,0.22)" stroke="#ffd76b" stroke-width="3"/>
+    <circle cx="93" cy="48" r="6" fill="#fff"/>
+    <path d="M82 30 L88 18 L96 28 L100 14 L106 28 L113 18 L119 30 Z" fill="#ffd76b"/>
+    <path d="M136 26 l4 8 8 1 -6 6 2 8 -8-4 -8 4 2-8 -6-6 8-1 Z" fill="#ffe9a8"/>
+    <text x="100" y="92" fill="#8a93b8" font-size="11" text-anchor="middle">25 000 🧬 — record absolu</text>
+  </svg>`,
+};
+
 const TUTORIALS = {
   tir: {
     title: '🎯 Tir de masse débloqué !',
@@ -465,6 +505,7 @@ function showTutorial(key) {
   if (!def || state.tutorial === key) return;
   state.tutorial = key;
   tutorialTitle.textContent = def.title;
+  document.getElementById('tutorial-art').innerHTML = TUTORIAL_ART[key] || '';
   tutorialText.textContent = def.text;
   tutorialOk.classList.toggle('hidden', def.again);
   tutorialAgain.classList.toggle('hidden', !def.again);
@@ -627,8 +668,9 @@ function sendInput(dt) {
     state.tentHintAt = performance.now();
     effects.text(you.x, you.y - you.r - 24, `🐙 Tentacule : ${TENTACLE.unlockMass} 🧬 requis`, '#8a8f99', 15);
   }
-  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued, fire: firing, tent: tentHeld });
+  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued, turbo: turboQueued, fire: firing, tent: tentHeld });
   dashQueued = false;
+  turboQueued = false;
 }
 
 function updateHud(dt) {
@@ -785,6 +827,10 @@ function frame(now) {
     if (el) {
       el.textContent = fps + ' FPS';
       el.className = fps >= 50 ? 'good' : fps >= 30 ? 'mid' : 'bad';
+    }
+    const kEl = document.getElementById('kill-counter');
+    if (kEl && state.you) {
+      kEl.textContent = '☠ ' + (state.you.kills || 0);
     }
   }
 

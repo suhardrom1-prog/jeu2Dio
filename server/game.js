@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT, ESSENCE_FOOD, TENTACLE } from '../shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT, ESSENCE_FOOD, TENTACLE, TURBO } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssenceBiome } from './map.js';
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
@@ -109,6 +109,7 @@ export class Game {
     p.mass = 60; p.alive = true; p.poison = 0; p.dashCd = 0; p.shieldCd = 0;
     p.fireCd = 0; p.fireHeld = false;
     p.tent = null; p.tentHeld = false; p.tentCd = 0;
+    p.turboUntil = 0; p.turboCd = 0;
     p.grazeAt = 0; p.spikesEvtAt = 0; p.venomEvtAt = 0;
     p.peakMass = 60; p.joinedAt = this.time; p.kills = 0;
     p.hintShot = false; p.hintTent = false; p.hintMax = false;
@@ -139,7 +140,17 @@ export class Game {
 
   baseSpeed(p) {
     const r = radiusFromMass(p.mass);
-    return 190 * Math.pow(18 / r, 0.18);
+    return 190 * Math.pow(18 / r, 0.18) * P.turboSpeedMult(p, this.time);
+  }
+
+  requestTurbo(p) {
+    const tier = P.tierOf(p, 'turbo');
+    if (tier === 0 || (p.turboCd && p.turboCd > this.time)) return;
+    const pw = p.powers.turbo;
+    const dur = TURBO.dur + TURBO.durPerTier * tier;
+    p.turboUntil = this.time + dur;
+    p.turboCd = this.time + P.turboCd(p);
+    this.pushEvent({ type: 'turbo', id: p.id, x: p.x, y: p.y, hue: p.hue });
   }
 
   tick(dt) {
@@ -517,7 +528,6 @@ export class Game {
     if (drained > 0) {
       victim.mass -= drained;
       let gain = drained * 0.65;
-      if (P.hasMod(killer, 'camouflage', 'predateur') && P.effectiveAlpha(killer) < 0.5) gain *= 1.4;
       killer.mass = Math.min(MASS_CAP, killer.mass + gain);
       const refl = P.reflect(victim);
       if (refl > 0) {
@@ -650,7 +660,6 @@ export class Game {
         list.push({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), far: true });
         continue;
       }
-      const alpha = (isMe || p.tent) ? 1 : P.effectiveAlpha(p);
       const orbs = [];
       for (const powerId of Object.keys(POWERS)) {
         const pw = p.powers[powerId];
@@ -667,7 +676,7 @@ export class Game {
         r: Math.round(radiusFromMass(p.mass) * 10) / 10,
         hue: p.hue, name: p.name, mass: Math.round(p.mass),
         eye: Math.round(p.eyeAngle * 100) / 100,
-        camo: Math.round(alpha * 100) / 100,
+        kills: p.kills, turbo: this.time < (p.turboUntil || 0),
         orbs, poison: p.poison > 0, seed: p.seed, isBot: p.isBot, tent,
       });
     }
@@ -708,6 +717,7 @@ export class Game {
         r: Math.round(radiusFromMass(me.mass) * 10) / 10,
         mass: Math.round(me.mass), hue: me.hue, alive: me.alive,
         dashCd: me.dashCd, shieldCd: me.shieldCd, poison: Math.round(me.poison * 10) / 10,
+        turboCd: Math.max(0, Math.round(((me.turboCd || 0) - this.time) * 10) / 10),
         kills: me.kills, peak: Math.round(me.peakMass),
         survived: Math.round(me.alive ? this.time - me.joinedAt : me.survivedAt - me.joinedAt || 0),
         orbs: Object.keys(POWERS).map((id) => ({ id, ...me.powers[id] })),

@@ -226,9 +226,6 @@ export class BotManager {
       if (other.isBot && ai.diff.aggro < 0.5 && Math.random() < 0.5) continue;
       const d = Math.hypot(other.x - bot.x, other.y - bot.y);
       if (d > vision) continue;
-      const camo = P.camoAlpha(other);
-      const spotChance = camo < 0.3 ? ai.diff.dodge * 0.4 : 1;
-      if (Math.random() > spotChance) continue;
       if (other.mass > bot.mass * 1.2 && d < threatD) { threat = other; threatD = d; }
       if (bot.mass > other.mass * 1.3 && d < preyD) { prey = other; preyD = d; }
     }

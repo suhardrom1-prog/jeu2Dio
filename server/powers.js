@@ -1,4 +1,4 @@
-import { POWERS, tierFromCount } from '../shared/constants.js';
+import { POWERS, tierFromCount, TURBO } from '../shared/constants.js';
 
 export function tierOf(p, powerId) {
   const pw = p.powers[powerId];
@@ -13,18 +13,25 @@ export function magnetRadius(p) {
   return r;
 }
 
-export function camoAlpha(p) {
-  const pw = p.powers.camouflage;
-  if (!pw || pw.tier === 0) return 1;
-  let a = 1 - 0.16 * pw.tier;
-  if (pw.mods.includes('ombre')) a -= 0.1;
-  return Math.max(0.3, a);
+export function turboActive(p) {
+  return p.turboUntil !== undefined && p.turboUntil > (p.gameTime || 0);
 }
 
-export function effectiveAlpha(p) {
-  let a = camoAlpha(p);
-  if (a < 0.6 && magnetRadius(p) > 0) a = 0.6;
-  return a;
+export function turboSpeedMult(p, time) {
+  const pw = p.powers.turbo;
+  if (!pw || pw.tier === 0) return 1;
+  if (p.turboUntil === undefined || time >= p.turboUntil) return 1;
+  let mult = TURBO.baseMult + TURBO.speedMult * pw.tier;
+  if (pw.mods.includes('fusee')) mult += 0.35;
+  return mult;
+}
+
+export function turboCd(p) {
+  const pw = p.powers.turbo;
+  if (!pw || pw.tier === 0) return TURBO.cd;
+  let cd = TURBO.cd - TURBO.cdPerTier * pw.tier;
+  if (pw.mods.includes('recharge')) cd -= 3;
+  return Math.max(TURBO.cdMin, cd);
 }
 
 export function reflect(p) {
