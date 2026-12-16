@@ -199,44 +199,11 @@ function drawDecor(ctx, d, t, zoom) {
   }
 }
 
-function drawVisionCone(ctx, you, zoom) {
-  const a = you.eye || 0;
-  const half = 25 * Math.PI / 180;
-  const len = 1400;
-  const g = ctx.createRadialGradient(you.x, you.y, 20, you.x, you.y, len);
-  g.addColorStop(0, 'rgba(200,230,255,0.11)');
-  g.addColorStop(1, 'rgba(200,230,255,0)');
-  ctx.beginPath();
-  ctx.moveTo(you.x, you.y);
-  ctx.arc(you.x, you.y, len, a - half, a + half);
-  ctx.closePath();
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(200,230,255,0.14)';
-  ctx.lineWidth = 1.5 / zoom;
-  ctx.stroke();
-}
+const killPops = new Map();
 
-export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
+export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
   const r = e.r;
-  const camo = e.camo !== undefined ? e.camo : 1;
-  if (camo < 0.12) return;
-
-  let drawAlpha = camo;
-  if (!isMe && camo < 0.95) {
-    if (!cone) return;
-    const dx = e.x - cone.x, dy = e.y - cone.y;
-    const distE = Math.hypot(dx, dy);
-    const ang = Math.atan2(dy, dx);
-    const diff = Math.atan2(Math.sin(ang - cone.angle), Math.cos(ang - cone.angle));
-    if (Math.abs(diff) < 25 * Math.PI / 180 && distE < 1400) {
-      drawAlpha = Math.max(camo, 0.85);
-    } else if (distE < 280) {
-      drawAlpha = Math.max(0.08, camo * 0.3);
-    } else {
-      return;
-    }
-  }
+  const drawAlpha = 1;
 
   ctx.save();
   ctx.translate(e.x, e.y);
@@ -245,7 +212,6 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
     let ring = null;
     if (e.mass > youMass * 1.25) ring = 'rgba(255,70,90,0.6)';
     else if (youMass > e.mass * 1.25) ring = 'rgba(120,255,160,0.4)';
-    else if (camo < 0.5) ring = `rgba(255,255,255,${((0.5 - camo) * 0.8).toFixed(2)})`;
     if (ring) {
       ctx.beginPath();
       ctx.arc(0, 0, e.r + 12 / zoom, 0, Math.PI * 2);
@@ -263,6 +229,22 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   ctx.rotate(dir);
   ctx.scale(1 + stretch, 1 - stretch * 0.8);
   ctx.rotate(-dir);
+
+  if (e.turbo && sp > 40 && GFX !== 'perf') {
+    ctx.save();
+    ctx.rotate(dir);
+    for (let i = 0; i < 4; i++) {
+      const off = (i - 1.5) * r * 0.38;
+      const ln = r * (0.8 + 0.3 * Math.sin(t * 12 + i * 2));
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6 - ln, off);
+      ctx.lineTo(-r * 0.6, off);
+      ctx.strokeStyle = 'rgba(176,107,255,0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   const hue = e.hue;
   const wobble = (a) =>
@@ -324,21 +306,36 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   ctx.fill();
 
   const ea = e.eye || 0;
-  const ex = Math.cos(ea) * r * 0.34, ey = Math.sin(ea) * r * 0.34;
+  const kills = Math.max(0, e.kills || 0);
+  const extra = Math.min(4, kills);
+  const prevPop = killPops.get(e.id);
+  if (!prevPop || prevPop.n !== kills) killPops.set(e.id, { n: kills, at: t });
+  const pop = killPops.get(e.id);
+  const popF = pop && pop.n === kills ? Math.min(1, (t - pop.at) / 0.35) : 1;
   const er = r * 0.19;
   const blink = Math.abs(Math.sin(t * 0.7 + e.seed * 9)) > 0.985 ? 0.12 : 1;
-  ctx.save();
-  ctx.translate(ex, ey);
-  ctx.scale(1, blink);
-  ctx.beginPath();
-  ctx.arc(0, 0, er, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(Math.cos(ea) * er * 0.35, Math.sin(ea) * er * 0.35, er * 0.45, 0, Math.PI * 2);
-  ctx.fillStyle = '#0a0d18';
-  ctx.fill();
-  ctx.restore();
+  const drawEye = (ang, dist, size, scale = 1) => {
+    const ex = Math.cos(ang) * dist, ey = Math.sin(ang) * dist;
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.scale(scale, blink * scale);
+    ctx.beginPath();
+    ctx.arc(0, 0, size, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(Math.cos(ea) * size * 0.35, Math.sin(ea) * size * 0.35, size * 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = '#0a0d18';
+    ctx.fill();
+    ctx.restore();
+  };
+  drawEye(ea, r * 0.34, er);
+  const spread = [0.62, -0.62, 1.15, -1.15];
+  for (let i = 0; i < extra; i++) {
+    const isNew = i === extra - 1 && kills > 0 && pop && pop.n === kills;
+    const s = isNew ? 0.2 + 0.8 * (1 - Math.pow(1 - popF, 3)) : 1;
+    drawEye(ea + spread[i], r * 0.45, er * 0.62, s);
+  }
 
   if (e.poison) {
     for (let i = 0; i < 3; i++) {
@@ -543,13 +540,13 @@ export function drawWorld(ctx, state, cam, effects, t) {
         ctx.fillStyle = 'rgba(255,215,107,0.85)';
         ctx.fill();
       }
-    } else if (e.power === 'camouflage') {
+    } else if (e.power === 'turbo') {
       for (let i = 0; i < 3; i++) {
-        const aa = t * 0.8 + i * 2.1;
-        const rr2 = 13 + 3 * Math.sin(t * 1.3 + i * 2);
+        const aa = t * 3.4 + i * 2.09;
+        const rr2 = 15 - ((t * 32 + i * 9) % 12);
         ctx.beginPath();
-        ctx.arc(Math.cos(aa) * rr2, Math.sin(aa) * rr2, 6.5 - i, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(205,205,225,${(0.17 - i * 0.04).toFixed(2)})`;
+        ctx.arc(Math.cos(aa) * rr2, Math.sin(aa) * rr2, 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200,150,255,0.85)';
         ctx.fill();
       }
     } else if (e.power === 'epines') {
@@ -600,8 +597,6 @@ export function drawWorld(ctx, state, cam, effects, t) {
   }
 
   const list = [...state.players.values()].sort((a, b) => a.r - b.r);
-  const cone = state.you ? { x: state.you.x, y: state.you.y, angle: state.you.eye || 0 } : null;
-  if (state.you && state.you.alive !== false) drawVisionCone(ctx, state.you, zoom);
   for (const p of list) {
     if (p.far || !p.tent) continue;
     let tx = p.tent.tx, ty = p.tent.ty;
@@ -613,7 +608,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
   }
   for (const p of list) {
     if (p.far) continue;
-    drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0, cone);
+    drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0);
   }
 
   drawEffects(ctx, effects, zoom, t);

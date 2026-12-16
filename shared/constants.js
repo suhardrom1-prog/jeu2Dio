@@ -2,7 +2,7 @@ export const WORLD = { radius: 9500 };
 
 export const BIOMES = [
   { id: 'berceau', name: 'Le Berceau', inner: 0.0, outer: 0.22, bg: '#0d2b3d', accent: '#4de3ff', foodColor: '#9de8ff', foodValue: 3, essence: null },
-  { id: 'recif', name: 'Récif de Corail', inner: 0.22, outer: 0.55, bg: '#0e2b28', accent: '#3ddbb8', foodColor: '#9df0dd', foodValue: 4, essence: 'camouflage' },
+  { id: 'recif', name: 'Récif de Corail', inner: 0.22, outer: 0.55, bg: '#0e2b28', accent: '#3ddbb8', foodColor: '#9df0dd', foodValue: 4, essence: 'turbo' },
   { id: 'fosse', name: 'Fosse Thermale', inner: 0.55, outer: 0.78, bg: '#33160d', accent: '#ff7a45', foodColor: '#ffb08a', foodValue: 6, essence: 'epines' },
   { id: 'glacier', name: 'Glacier Gelé', inner: 0.78, outer: 0.92, bg: '#0d2135', accent: '#7fd6ff', foodColor: '#bfeaff', foodValue: 8, essence: 'regen' },
   { id: 'courants', name: 'Les Courants', inner: 0.92, outer: 1.0, bg: '#2b2410', accent: '#ffd76b', foodColor: '#ffe9a8', foodValue: 12, essence: 'aimant' },
@@ -16,11 +16,11 @@ export const POWERS = {
       { id: 'compression', name: 'Compression', desc: 'La nourriture attirée vaut +50%' },
     ],
   },
-  camouflage: {
-    name: 'Camouflage', color: '#b06bff', glyph: '◌', tiers: [1, 3, 6, 10, 15],
+  turbo: {
+    name: 'Turbo', color: '#b06bff', glyph: '⚡', tiers: [1, 3, 6, 10, 15],
     modifiers: [
-      { id: 'ombre', name: 'Ombre', desc: 'Invisibilité nettement renforcée' },
-      { id: 'predateur', name: 'Prédateur', desc: 'Sortie de camouflage : +40% de masse volée' },
+      { id: 'fusee', name: 'Fusée', desc: 'Accélération nettement renforcée' },
+      { id: 'recharge', name: 'Recharge', desc: 'Récupération de Turbo accélérée' },
     ],
   },
   epines: {
@@ -56,7 +56,9 @@ export const TENTACLE = {
   cd: 1.5,
 };
 
-export const ESSENCE_FOOD = { camouflage: 30, epines: 39, regen: 51, aimant: 66 };
+export const ESSENCE_FOOD = { turbo: 30, epines: 39, regen: 51, aimant: 66 };
+
+export const TURBO = { speedMult: 0.15, baseMult: 1.6, dur: 2, durPerTier: 0.2, cd: 12, cdPerTier: 0.6, cdMin: 6 };
 
 export const BIOME_MASS_CAP = { berceau: 250, recif: 600, fosse: 1400, glacier: 3000, courants: Infinity };
 
