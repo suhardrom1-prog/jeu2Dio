@@ -403,13 +403,13 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0, cone = null) {
   }
 }
 
-function drawTentacle(ctx, x0, y0, x1, y1, hue, t, attached) {
+function drawTentacle(ctx, x0, y0, x1, y1, hue, t, attached, bodyR = 40) {
   const dx = x1 - x0, dy = y1 - y0;
   const len = Math.hypot(dx, dy);
   if (len < 4) return;
   const nx = -dy / len, ny = dx / len;
   const segs = GFX === 'perf' ? 8 : 14;
-  const base = 7;
+  const base = Math.min(16, 5 + bodyR * 0.05);
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   for (let i = 1; i <= segs; i++) {
@@ -609,7 +609,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
       const tgt = state.players.get(p.tent.tgt);
       if (tgt) { tx = tgt.x; ty = tgt.y; }
     }
-    drawTentacle(ctx, p.x, p.y, tx, ty, p.hue, t, p.tent.st === 1);
+    drawTentacle(ctx, p.x, p.y, tx, ty, p.hue, t, p.tent.st === 1, p.r || 40);
   }
   for (const p of list) {
     if (p.far) continue;

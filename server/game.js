@@ -70,6 +70,7 @@ export class Game {
       grazeAt: 0, spikesEvtAt: 0, venomEvtAt: 0,
       powers: {}, seed: Math.random() * 100,
       eyeAngle: 0, peakMass: 60, joinedAt: this.time, kills: 0,
+      hintShot: false, hintTent: false, hintMax: false,
     };
     P.ensurePowerState(p);
     this.players.set(p.id, p);
@@ -110,6 +111,7 @@ export class Game {
     p.tent = null; p.tentHeld = false; p.tentCd = 0;
     p.grazeAt = 0; p.spikesEvtAt = 0; p.venomEvtAt = 0;
     p.peakMass = 60; p.joinedAt = this.time; p.kills = 0;
+    p.hintShot = false; p.hintTent = false; p.hintMax = false;
     for (const id of Object.keys(POWERS)) {
       p.powers[id] = { count: 0, tier: 0, mods: [] };
     }
@@ -216,6 +218,20 @@ export class Game {
         if (p.mass <= 52 && p.poison > 0) p.poison = 0;
       }
       p.peakMass = Math.max(p.peakMass, p.mass);
+      if (!p.isBot) {
+        if (!p.hintShot && p.mass >= SHOT.minMass) {
+          p.hintShot = true;
+          this.pushEvent({ type: 'hint', id: p.id, key: 'tir' });
+        }
+        if (!p.hintTent && p.mass >= TENTACLE.unlockMass) {
+          p.hintTent = true;
+          this.pushEvent({ type: 'hint', id: p.id, key: 'tent' });
+        }
+        if (!p.hintMax && p.peakMass >= MASS_CAP - 5) {
+          p.hintMax = true;
+          this.pushEvent({ type: 'hint', id: p.id, key: 'max' });
+        }
+      }
     }
 
     for (const p of organisms) {

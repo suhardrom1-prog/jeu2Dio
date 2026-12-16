@@ -117,5 +117,23 @@ tentP.tentCd = 0; tentP.tentHeld = true;
 game.updateTentacles([tentP, tentQ], 0.033);
 assert(tentP.tent === null, 'tentacule verrouillée sous 700 de masse');
 
+const hintP = game.addPlayer('Hints', null, false);
+let mark = game.events.length;
+hintP.mass = 200;
+game.tick(0.033);
+let keys = game.events.slice(mark).filter((e) => e.type === 'hint' && e.id === hintP.id).map((e) => e.key);
+assert(keys.includes('tir'), 'tutoriel tir déclenché à 150+ de masse');
+assert(!keys.includes('tent'), 'pas de tutoriel tentacule sous 700 de masse');
+mark = game.events.length;
+hintP.mass = 800;
+game.tick(0.033);
+keys = game.events.slice(mark).filter((e) => e.type === 'hint' && e.id === hintP.id).map((e) => e.key);
+assert(keys.includes('tent'), 'tutoriel tentacule déclenché à 700+ de masse');
+mark = game.events.length;
+hintP.mass = 25000;
+game.tick(0.033);
+keys = game.events.slice(mark).filter((e) => e.type === 'hint' && e.id === hintP.id).map((e) => e.key);
+assert(keys.includes('max'), 'message de fin déclenché à 25 000 de masse');
+
 console.log('\n🧬 Tous les tests simulation passent.');
 process.exit(0);
