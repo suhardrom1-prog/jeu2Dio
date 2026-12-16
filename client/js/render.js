@@ -544,6 +544,26 @@ export function drawWorld(ctx, state, cam, effects, t) {
 }
 
 function drawEffects(ctx, effects, zoom, t) {
+  for (const h of effects.hitmarkers || []) {
+    const k = h.life / h.maxLife;
+    const r0 = 6 + (1 - k) * 6;
+    const r1 = 15 + (1 - k) * 10;
+    ctx.globalAlpha = k;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = 'rgba(255,255,255,0.9)';
+    ctx.shadowBlur = 6 * gfxMul();
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0);
+      ctx.lineTo(h.x + Math.cos(a) * r1, h.y + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
   for (const p of effects.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.beginPath();

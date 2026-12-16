@@ -354,3 +354,22 @@ h2 { margin-bottom: 12px; }
 }
 #settings.at-menu #resume-btn,
 #settings.at-menu #quit-btn { display: none; }
+.panel-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(120, 140, 255, 0.3);
+  background: rgba(20, 26, 48, 0.8);
+  color: #aab4dc;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.panel-close:hover {
+  border-color: #ff5c7a;
+  color: #ff5c7a;
+}

@@ -63,7 +63,7 @@ export class Game {
       mass: 60, hue: Math.floor(Math.random() * 360),
       aim: { x: spawn.x, y: spawn.y },
       dashRequested: false, dashCd: 0, fireHeld: false, fireCd: 0,
-      shieldCd: 0, poison: 0, alive: true, respawnAt: 0,
+      shieldCd: 0, poison: 0, alive: true, respawnAt: 0, unlockedGates: {},
       grazeAt: 0, spikesEvtAt: 0, venomEvtAt: 0,
       powers: {}, seed: Math.random() * 100,
       eyeAngle: 0, peakMass: 60, joinedAt: this.time, kills: 0,
@@ -112,12 +112,12 @@ export class Game {
     this.pendingChoices.delete(p.id);
   }
 
-  maxReachable(mass) {
+  maxReachable(p) {
     let maxR = WORLD.radius - 60;
     for (let i = BIOMES.length - 1; i >= 1; i--) {
       const b = BIOMES[i];
       const gate = BIOME_GATES[b.id] || 0;
-      if (mass < gate) maxR = Math.min(maxR, b.inner * WORLD.radius - 25);
+      if (p.mass < gate && !p.unlockedGates[b.id]) maxR = Math.min(maxR, b.inner * WORLD.radius - 25);
     }
     return Math.max(200, maxR);
   }
@@ -166,7 +166,14 @@ export class Game {
       p.y += p.vy * dt;
 
       const dist = Math.hypot(p.x, p.y);
-      const maxReach = this.maxReachable(p.mass);
+      for (let i = 1; i < BIOMES.length; i++) {
+        const gate = BIOME_GATES[BIOMES[i].id] || 0;
+        if (gate > 0 && p.mass >= gate && !p.unlockedGates[BIOMES[i].id]) {
+          p.unlockedGates[BIOMES[i].id] = true;
+          this.pushEvent({ type: 'unlock', id: p.id, x: p.x, y: p.y, zone: BIOMES[i].name });
+        }
+      }
+      const maxReach = this.maxReachable(p);
       if (dist > maxReach) {
         const s = maxReach / dist;
         p.x *= s; p.y *= s;
@@ -448,7 +455,7 @@ export class Game {
     this.dropLoot(victim.x, victim.y, loot, victim.hue);
     victim.alive = false;
     victim.survivedAt = this.time;
-    victim.respawnAt = this.time + (victim.isBot ? 3 + Math.random() * 3 : 0);
+    victim.respawnAt = this.time + (victim.isBot ? 15 : 0);
     this.pushEvent({
       type: 'kill', killerId: killer.id, victimId: victim.id,
       killerName: killer.name, victimName: victim.name, x: victim.x, y: victim.y,

@@ -79,6 +79,9 @@ addEventListener('keydown', (e) => {
 document.getElementById('resume-btn').addEventListener('click', () => {
   settingsOverlay.classList.add('hidden');
 });
+document.getElementById('settings-close').addEventListener('click', () => {
+  settingsOverlay.classList.add('hidden');
+});
 document.getElementById('settings-btn').addEventListener('click', () => {
   settingsOverlay.classList.remove('hidden');
   settingsOverlay.classList.add('at-menu');
@@ -302,8 +305,15 @@ function handleEvent(ev) {
       if (ev.id === state.youId) effects.addShake(1.5);
       break;
     }
+    case 'unlock': {
+      if (ev.id === state.youId) {
+        effects.text(state.you ? state.you.x : ev.x, state.you ? state.you.y - (state.you.r || 30) - 50 : ev.y, `🔓 ${ev.zone} débloquée !`, '#7dffb0', 18);
+      }
+      break;
+    }
     case 'shotHit': {
       if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 10, 200, 3);
+      if (ev.ownerId === state.youId) effects.hitmarker(ev.x, ev.y);
       if (ev.id === state.youId && state.you) {
         effects.doFlash('#ff4040', 0.1);
         effects.addShake(4);
@@ -313,6 +323,7 @@ function handleEvent(ev) {
     }
     case 'graze': {
       if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, '#ff5c5c', 6, 140, 2.5);
+      if (ev.killerId === state.youId) effects.hitmarker(ev.x, ev.y);
       if (ev.id === state.youId && state.you) {
         effects.doFlash('#ff4040', 0.09);
         effects.addShake(3);
