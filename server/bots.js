@@ -2,7 +2,7 @@ import { POWERS, DIFFICULTIES, WORLD, BIOMES, BIOME_GATES, radiusFromMass, tierF
 import { biomeAt, randomPointInBiome } from './map.js';
 import * as P from './powers.js';
 
-const BOT_NAMES = ['Myxo', 'Zwap', 'Kloro', 'Blorp', 'Nibbla', 'Gloop', 'Vex', 'Munchy', 'Spor', 'Wiggle', 'Ooze', 'Fungo', 'Slurp', 'Plank', 'Mitzy', 'Bubule', 'Krill', 'Amo'];
+const BOT_NAMES = ['Myxo', 'Zwap', 'Kloro', 'Blorp', 'Nibbla', 'Gloop', 'Vex', 'Munchy', 'Spor', 'Wiggle', 'Ooze', 'Fungo', 'Slurp', 'Plank', 'Mitzy', 'Bubule', 'Krill', 'Amo', 'Nova', 'Pyxo', 'Glout', 'Zubi', 'Vorax', 'Cili'];
 
 
 
@@ -28,7 +28,7 @@ export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 15;
+    this.desired = 20;
     this.trickleTimer = 0;
   }
 
@@ -119,7 +119,7 @@ export class BotManager {
     bot.x = spot.x;
     bot.y = spot.y;
     bot.vx = 0; bot.vy = 0;
-    bot.mass = Math.max(60, Math.min(gate + 60, this.zoneMassCap(bot)));
+    bot.mass = Math.max(60, gate);
     bot.aim.x = spot.x; bot.aim.y = spot.y;
     bot.ai.goal = { x: spot.x, y: spot.y };
   }
@@ -146,7 +146,8 @@ export class BotManager {
         if (!bot.isBot || !bot.alive || !bot.ai) continue;
         const refMass = human ? human.mass : 300;
         const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);
-        const cap = Math.min(this.zoneMassCap(bot), targetMass);
+        const minZone = Math.max(60, BIOME_GATES[bot.ai.homeBiome.id] || 0);
+        const cap = Math.max(minZone, Math.min(this.zoneMassCap(bot), targetMass));
         if (bot.mass > cap) bot.mass = cap;
         if (P.tierSum(bot) < targetTierSum && Math.random() < 0.6) {
           if (bot.ai.power && bot.mass <= cap) P.addProgress(bot, bot.ai.power, 1, null, bot);
@@ -226,11 +227,11 @@ export class BotManager {
       if (other.isBot && ai.diff.aggro < 0.5 && Math.random() < 0.5) continue;
       const d = Math.hypot(other.x - bot.x, other.y - bot.y);
       if (d > vision) continue;
-      if (other.mass > bot.mass * 1.2 && d < threatD) { threat = other; threatD = d; }
-      if (bot.mass > other.mass * 1.3 && d < preyD) { prey = other; preyD = d; }
+      if (other.mass > bot.mass * 1.35 && d < threatD) { threat = other; threatD = d; }
+      if (bot.mass > other.mass * 1.15 && d < preyD) { prey = other; preyD = d; }
     }
 
-    if (threat && threatD < vision * 0.8 && Math.random() < 0.5 + ai.diff.dodge * 0.5) {
+    if (threat && threatD < vision * 0.5 && Math.random() < 0.15 + ai.diff.dodge * 0.25) {
       ai.state = 'flee';
       const a = Math.atan2(bot.y - threat.y, bot.x - threat.x) + (Math.random() - 0.5) * 0.8;
       const fleeDist = 500;

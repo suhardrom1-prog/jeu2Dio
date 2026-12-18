@@ -199,8 +199,6 @@ function drawDecor(ctx, d, t, zoom) {
   }
 }
 
-const killPops = new Map();
-
 export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
   const r = e.r;
   const drawAlpha = 1;
@@ -306,36 +304,21 @@ export function drawOrganism(ctx, e, t, zoom, isMe, youMass = 0) {
   ctx.fill();
 
   const ea = e.eye || 0;
-  const kills = Math.max(0, e.kills || 0);
-  const extra = Math.min(4, kills);
-  const prevPop = killPops.get(e.id);
-  if (!prevPop || prevPop.n !== kills) killPops.set(e.id, { n: kills, at: t });
-  const pop = killPops.get(e.id);
-  const popF = pop && pop.n === kills ? Math.min(1, (t - pop.at) / 0.35) : 1;
+  const ex = Math.cos(ea) * r * 0.34, ey = Math.sin(ea) * r * 0.34;
   const er = r * 0.19;
   const blink = Math.abs(Math.sin(t * 0.7 + e.seed * 9)) > 0.985 ? 0.12 : 1;
-  const drawEye = (ang, dist, size, scale = 1) => {
-    const ex = Math.cos(ang) * dist, ey = Math.sin(ang) * dist;
-    ctx.save();
-    ctx.translate(ex, ey);
-    ctx.scale(scale, blink * scale);
-    ctx.beginPath();
-    ctx.arc(0, 0, size, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(Math.cos(ea) * size * 0.35, Math.sin(ea) * size * 0.35, size * 0.45, 0, Math.PI * 2);
-    ctx.fillStyle = '#0a0d18';
-    ctx.fill();
-    ctx.restore();
-  };
-  drawEye(ea, r * 0.34, er);
-  const spread = [0.62, -0.62, 1.15, -1.15];
-  for (let i = 0; i < extra; i++) {
-    const isNew = i === extra - 1 && kills > 0 && pop && pop.n === kills;
-    const s = isNew ? 0.2 + 0.8 * (1 - Math.pow(1 - popF, 3)) : 1;
-    drawEye(ea + spread[i], r * 0.45, er * 0.62, s);
-  }
+  ctx.save();
+  ctx.translate(ex, ey);
+  ctx.scale(1, blink);
+  ctx.beginPath();
+  ctx.arc(0, 0, er, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(Math.cos(ea) * er * 0.35, Math.sin(ea) * er * 0.35, er * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = '#0a0d18';
+  ctx.fill();
+  ctx.restore();
 
   if (e.poison) {
     for (let i = 0; i < 3; i++) {

@@ -70,22 +70,90 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+const KEYBIND_DEFAULTS = { shot: 'Mouse0', tent: 'Mouse2', dash: 'Space', turbo: 'KeyT' };
+const KEYBIND_LABELS = { shot: 'Tir de masse', tent: 'Tentacule', dash: 'Impulsion', turbo: 'Turbo' };
+let keybinds = (() => {
+  try { return { ...KEYBIND_DEFAULTS, ...JSON.parse(localStorage.getItem('symbiose-keybinds') || '{}') }; }
+  catch { return { ...KEYBIND_DEFAULTS }; }
+})();
+let captureBind = null;
+
+function saveKeybinds() {
+  try { localStorage.setItem('symbiose-keybinds', JSON.stringify(keybinds)); } catch {}
+}
+
+function keyLabel(code) {
+  if (code === 'Mouse0') return 'Clic gauche';
+  if (code === 'Mouse1') return 'Clic molette';
+  if (code === 'Mouse2') return 'Clic droit';
+  if (code === 'Space') return 'Espace';
+  const named = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Maj', ShiftRight: 'Maj dr', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dr', AltLeft: 'Alt', AltRight: 'Alt dr', Tab: 'Tab' };
+  if (named[code]) return named[code];
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code;
+}
+
+function renderKeybinds() {
+  const box = document.getElementById('keybinds');
+  box.innerHTML = '';
+  for (const action of Object.keys(KEYBIND_DEFAULTS)) {
+    const row = document.createElement('div');
+    row.className = 'kb-row';
+    const label = document.createElement('span');
+    label.textContent = KEYBIND_LABELS[action];
+    const btn = document.createElement('button');
+    btn.className = 'secondary kb-btn' + (captureBind === action ? ' listening' : '');
+    btn.textContent = captureBind === action ? 'Appuyez…' : keyLabel(keybinds[action]);
+    btn.addEventListener('click', () => {
+      captureBind = captureBind === action ? null : action;
+      renderKeybinds();
+    });
+    row.appendChild(label);
+    row.appendChild(btn);
+    box.appendChild(row);
+  }
+}
+
+function setBind(action, code) {
+  for (const other of Object.keys(keybinds)) {
+    if (other !== action && keybinds[other] === code) keybinds[other] = keybinds[action];
+  }
+  keybinds[action] = code;
+  captureBind = null;
+  saveKeybinds();
+  renderKeybinds();
+}
+
+const actionFor = (code) => Object.keys(keybinds).find((a) => keybinds[a] === code);
+
 addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
 addEventListener('mousedown', (e) => {
+  if (captureBind) { setBind(captureBind, 'Mouse' + e.button); e.preventDefault(); return; }
   if (e.target !== canvas) return;
-  if (e.button === 0) firing = true;
-  else if (e.button === 2) tentHeld = true;
-  else dashQueued = true;
+  const act = actionFor('Mouse' + e.button);
+  if (act === 'shot') firing = true;
+  else if (act === 'tent') tentHeld = true;
+  else if (act === 'dash') dashQueued = true;
+  else if (act === 'turbo') turboQueued = true;
 });
 addEventListener('mouseup', (e) => {
-  if (e.button === 0) firing = false;
-  else if (e.button === 2) tentHeld = false;
+  const act = actionFor('Mouse' + e.button);
+  if (act === 'shot') firing = false;
+  else if (act === 'tent') tentHeld = false;
 });
 addEventListener('contextmenu', (e) => { if (e.target === canvas) e.preventDefault(); });
 addEventListener('blur', () => { firing = false; tentHeld = false; });
 addEventListener('keydown', (e) => {
-  if (e.code === 'Space') { dashQueued = true; e.preventDefault(); }
-  if (e.code === 'KeyT') turboQueued = true;
+  if (captureBind) {
+    if (e.code !== 'Escape') setBind(captureBind, e.code);
+    else { captureBind = null; renderKeybinds(); }
+    e.preventDefault();
+    return;
+  }
+  const act = actionFor(e.code);
+  if (act === 'dash') { dashQueued = true; e.preventDefault(); }
+  else if (act === 'turbo') turboQueued = true;
   if (state.pending && (e.code === 'Digit1' || e.code === 'Digit2')) {
     const idx = e.code === 'Digit1' ? 0 : 1;
     const opt = state.pending.options[idx];
@@ -527,6 +595,7 @@ tutorialAgain.addEventListener('click', () => {
   net.send({ type: 'respawn' });
 });
 tutorialMenu.addEventListener('click', () => location.reload());
+renderKeybinds();
 
 function handlePending(pending) {
   state.pending = pending;

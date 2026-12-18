@@ -3,7 +3,7 @@ import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssen
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
 
-const FOOD_TARGET = 5100;
+const FOOD_TARGET = 5865;
 const ESSENCE_TARGET = 210;
 const TICK_MS = 33;
 const SNAP_MS = 50;

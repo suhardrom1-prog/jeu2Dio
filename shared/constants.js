@@ -41,7 +41,7 @@ export const POWERS = {
 
 export const TIERS = ['I', 'II', 'III', 'IV', 'V'];
 
-export const BIOME_GATES = { recif: 350, fosse: 800, glacier: 1800, courants: 3500 };
+export const BIOME_GATES = { recif: 385, fosse: 880, glacier: 1980, courants: 3850 };
 
 export const SHOT = { minMass: 150, minCost: 7, cd: 0.45, speed: 700, life: 1.3, dmgMult: 2, costPct: 0.015 };
 
@@ -63,10 +63,10 @@ export const TURBO = { speedMult: 0.15, baseMult: 1.6, dur: 2, durPerTier: 0.2, 
 export const BIOME_MASS_CAP = { berceau: 250, recif: 600, fosse: 1400, glacier: 3000, courants: Infinity };
 
 export const DIFFICULTIES = {
-  facile: { label: 'Facile', react: 1.3, aggro: 0.25, predict: 0.0, dodge: 0.15, scale: 0.55 },
-  normal: { label: 'Normal', react: 0.8, aggro: 0.45, predict: 0.35, dodge: 0.4, scale: 0.8 },
-  difficile: { label: 'Difficile', react: 0.45, aggro: 0.65, predict: 0.6, dodge: 0.65, scale: 1.0 },
-  cauchemar: { label: 'Cauchemar', react: 0.22, aggro: 0.85, predict: 0.85, dodge: 0.9, scale: 1.15 },
+  facile: { label: 'Facile', react: 0.91, aggro: 0.33, predict: 0.0, dodge: 0.09, scale: 0.72 },
+  normal: { label: 'Normal', react: 0.56, aggro: 0.59, predict: 0.46, dodge: 0.24, scale: 1.04 },
+  difficile: { label: 'Difficile', react: 0.32, aggro: 0.85, predict: 0.78, dodge: 0.39, scale: 1.3 },
+  cauchemar: { label: 'Cauchemar', react: 0.15, aggro: 1.0, predict: 1.0, dodge: 0.54, scale: 1.5 },
 };
 
 export function tierFromCount(tiers, count) {
