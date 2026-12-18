@@ -3,6 +3,7 @@ import { mulberry32 } from './effects.js';
 
 let decor = null;
 let GFX = 'normal';
+const shotTrails = new Map();
 
 export function setGfx(g) {
   GFX = g === 'perf' || g === 'ultra' ? g : 'normal';
@@ -388,19 +389,32 @@ function drawTentacle(ctx, x0, y0, x1, y1, hue, t, attached, bodyR = 40) {
   const len = Math.hypot(dx, dy);
   if (len < 4) return;
   const nx = -dy / len, ny = dx / len;
-  const segs = GFX === 'perf' ? 8 : 14;
+  const ultra = GFX === 'ultra';
+  const segs = GFX === 'perf' ? 8 : ultra ? 22 : 14;
   const base = Math.min(16, 5 + bodyR * 0.05);
+  const ampMul = ultra ? 1.4 : 1;
+  const wob = (f) => {
+    const amp = Math.sin(f * Math.PI) * (5 + len * 0.015) * ampMul;
+    return (Math.sin(t * 7 - f * 5) + (ultra ? 0.5 * Math.sin(t * 11 - f * 9) : 0)) * amp * f;
+  };
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   for (let i = 1; i <= segs; i++) {
     const f = i / segs;
     const px = x0 + dx * f;
     const py = y0 + dy * f;
-    const amp = Math.sin(f * Math.PI) * (5 + len * 0.015);
-    const off = Math.sin(t * 7 - f * 5) * amp * f;
+    const off = wob(f);
     ctx.lineTo(px + nx * off, py + ny * off);
   }
-  ctx.strokeStyle = `hsl(${hue}, 65%, 48%)`;
+  let stroke = `hsl(${hue}, 65%, 48%)`;
+  if (ultra) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, `hsl(${hue}, 70%, 30%)`);
+    g.addColorStop(0.55, `hsl(${hue}, 70%, 46%)`);
+    g.addColorStop(1, `hsl(${hue}, 85%, 62%)`);
+    stroke = g;
+  }
+  ctx.strokeStyle = stroke;
   ctx.lineWidth = base;
   ctx.lineCap = 'round';
   ctx.globalAlpha = 0.9;
@@ -409,6 +423,22 @@ function drawTentacle(ctx, x0, y0, x1, y1, hue, t, attached, bodyR = 40) {
   ctx.lineWidth = base * 0.45;
   ctx.globalAlpha = attached ? 1 : 0.7;
   ctx.stroke();
+  if (ultra) {
+    const suckN = Math.max(4, Math.floor(len / 34));
+    for (let i = 1; i <= suckN; i++) {
+      const f = i / (suckN + 1);
+      const px = x0 + dx * f;
+      const py = y0 + dy * f;
+      const off = wob(f);
+      const side = i % 2 === 0 ? 1 : -1;
+      const r = base * 0.22 * (1 + 0.25 * Math.sin(t * 6 + i * 1.7));
+      ctx.beginPath();
+      ctx.arc(px + nx * (off + side * base * 0.32), py + ny * (off + side * base * 0.32), r, 0, Math.PI * 2);
+      ctx.fillStyle = `hsl(${hue}, 80%, ${Math.round(62 + 8 * Math.sin(t * 6 + i))}%)`;
+      ctx.globalAlpha = 0.85;
+      ctx.fill();
+    }
+  }
   ctx.globalAlpha = 1;
   ctx.beginPath();
   ctx.arc(x1, y1, attached ? 5 + 1.6 * Math.sin(t * 9) : 4, 0, Math.PI * 2);
@@ -500,13 +530,15 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
-    ctx.beginPath();
-    ctx.arc(0, 0, s + 7, t * 1.4, t * 1.4 + Math.PI * 1.3);
-    ctx.strokeStyle = def.color;
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.65;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    if (GFX !== 'perf') {
+      ctx.beginPath();
+      ctx.arc(0, 0, s + 7, t * 1.4, t * 1.4 + Math.PI * 1.3);
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.65;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.font = `${s}px serif`;
     ctx.textAlign = 'center';
@@ -563,7 +595,24 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.restore();
   }
 
+  const seenShots = new Set();
   for (const s of state.shots || []) {
+    seenShots.add(s.id);
+    let trail = shotTrails.get(s.id);
+    if (!trail) { trail = []; shotTrails.set(s.id, trail); }
+    trail.push({ x: s.x, y: s.y });
+    if (trail.length > 10) trail.shift();
+    if (GFX === 'ultra' && trail.length > 1) {
+      for (let i = 0; i < trail.length - 1; i++) {
+        const k = (i + 1) / trail.length;
+        ctx.globalAlpha = 0.3 * k;
+        ctx.beginPath();
+        ctx.arc(trail[i].x, trail[i].y, s.r * (0.3 + 0.6 * k), 0, Math.PI * 2);
+        ctx.fillStyle = `hsl(${s.hue},85%,72%)`;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
     const pulse = 1 + 0.18 * Math.sin(t * 11 + s.id);
     ctx.globalAlpha = 0.35;
     ctx.beginPath();
@@ -577,6 +626,9 @@ export function drawWorld(ctx, state, cam, effects, t) {
     ctx.shadowBlur = 14 * gfxMul();
     ctx.fill();
     ctx.shadowBlur = 0;
+  }
+  for (const id of shotTrails.keys()) {
+    if (!seenShots.has(id)) shotTrails.delete(id);
   }
 
   const list = [...state.players.values()].sort((a, b) => a.r - b.r);

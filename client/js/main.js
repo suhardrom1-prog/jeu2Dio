@@ -418,7 +418,13 @@ function handleEvent(ev) {
       break;
     }
     case 'shotHit': {
-      if (nearCam(ev.x, ev.y)) effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 10, 200, 3);
+      if (nearCam(ev.x, ev.y)) {
+        effects.burst(ev.x, ev.y, `hsl(${ev.hue},85%,65%)`, 10, 200, 3);
+        if (graphics === 'ultra') {
+          effects.ring(ev.x, ev.y, `hsl(${ev.hue},90%,75%)`, 64, 0.32, 3);
+          effects.burst(ev.x, ev.y, '#ffffff', 6, 320, 2, 0.35);
+        }
+      }
       if (ev.ownerId === state.youId) {
         effects.hitmarker(ev.x, ev.y);
         if (ev.dmg) effects.text(ev.x, ev.y - 20, `-${ev.dmg}`, '#ff8080', 17);

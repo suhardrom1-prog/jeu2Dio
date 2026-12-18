@@ -63,10 +63,10 @@ export const TURBO = { speedMult: 0.15, baseMult: 1.6, dur: 2, durPerTier: 0.2, 
 export const BIOME_MASS_CAP = { berceau: 250, recif: 600, fosse: 1400, glacier: 3000, courants: Infinity };
 
 export const DIFFICULTIES = {
-  facile: { label: 'Facile', react: 0.91, aggro: 0.33, predict: 0.0, dodge: 0.09, scale: 0.72 },
-  normal: { label: 'Normal', react: 0.56, aggro: 0.59, predict: 0.46, dodge: 0.24, scale: 1.04 },
-  difficile: { label: 'Difficile', react: 0.32, aggro: 0.85, predict: 0.78, dodge: 0.39, scale: 1.3 },
-  cauchemar: { label: 'Cauchemar', react: 0.15, aggro: 1.0, predict: 1.0, dodge: 0.54, scale: 1.5 },
+  facile: { label: 'Facile', react: 0.78, aggro: 0.45, predict: 0.05, dodge: 0.07, scale: 0.78 },
+  normal: { label: 'Normal', react: 0.46, aggro: 0.72, predict: 0.55, dodge: 0.18, scale: 1.1 },
+  difficile: { label: 'Difficile', react: 0.26, aggro: 0.92, predict: 0.85, dodge: 0.3, scale: 1.38 },
+  cauchemar: { label: 'Cauchemar', react: 0.12, aggro: 1.0, predict: 1.0, dodge: 0.42, scale: 1.55 },
 };
 
 export function tierFromCount(tiers, count) {

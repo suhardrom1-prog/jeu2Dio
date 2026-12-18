@@ -47,12 +47,12 @@ export class BotManager {
 
   zoneMassCap(bot) {
     const home = bot.ai.homeBiome;
-    let gate = BIOME_GATES[home.id];
-    if (!gate) {
-      const i = BIOMES.indexOf(home);
-      gate = BIOME_GATES[(BIOMES[i + 1] || home).id] || 350;
-    }
-    return gate * 1.1;
+    const i = BIOMES.indexOf(home);
+    const next = BIOMES[i + 1];
+    if (!next) return 7000;
+    const gate = BIOME_GATES[next.id];
+    if (!gate) return 7000;
+    return Math.round(gate * 1.4);
   }
 
   pickHomeBiome() {
@@ -171,7 +171,7 @@ export class BotManager {
 
       if (ai.state === 'hunt' && ai.targetId) {
         const prey = game.players.get(ai.targetId);
-        if (!prey || !prey.alive || bot.mass < prey.mass * 1.15) {
+        if (!prey || !prey.alive || bot.mass < prey.mass * 1.08) {
           ai.state = 'farm'; ai.targetId = null;
         } else if (biomeAt(prey.x, prey.y).id !== bot.ai.homeBiome.id) {
           ai.state = 'farm'; ai.targetId = null;
@@ -180,14 +180,14 @@ export class BotManager {
           const t = (d / this.baseSpeed(bot)) * ai.diff.predict;
           bot.aim.x = prey.x + prey.vx * t;
           bot.aim.y = prey.y + prey.vy * t;
-          if (d < 320 && Math.random() < ai.diff.aggro) {
+          if (d < 380 && Math.random() < ai.diff.aggro) {
             bot.dashRequested = true;
           }
-          if (d > 260 && d < 720 && bot.fireCd <= 0 && Math.random() < ai.diff.aggro * 0.45) {
+          if (d > 240 && d < 820 && bot.fireCd <= 0 && Math.random() < ai.diff.aggro * 0.6) {
             const ang = Math.atan2(prey.y - bot.y, prey.x - bot.x) + (Math.random() - 0.5) * 0.45;
             this.game.fireShot(bot, ang, {
               cost: Math.max(10, bot.mass * 0.02),
-              cd: 3.5 + Math.random() * 2,
+              cd: 2.8 + Math.random() * 1.6,
               dmgMult: 1.4,
               speed: 620,
             });
@@ -224,14 +224,14 @@ export class BotManager {
     for (const other of organisms) {
       if (other === bot) continue;
       if (biomeAt(other.x, other.y).id !== ai.homeBiome.id) continue;
-      if (other.isBot && ai.diff.aggro < 0.5 && Math.random() < 0.5) continue;
+      if (other.isBot && ai.diff.aggro < 0.4 && Math.random() < 0.5) continue;
       const d = Math.hypot(other.x - bot.x, other.y - bot.y);
       if (d > vision) continue;
-      if (other.mass > bot.mass * 1.35 && d < threatD) { threat = other; threatD = d; }
-      if (bot.mass > other.mass * 1.15 && d < preyD) { prey = other; preyD = d; }
+      if (other.mass > bot.mass * 1.5 && d < threatD) { threat = other; threatD = d; }
+      if (bot.mass > other.mass * 1.08 && d < preyD) { prey = other; preyD = d; }
     }
 
-    if (threat && threatD < vision * 0.5 && Math.random() < 0.15 + ai.diff.dodge * 0.25) {
+    if (threat && threatD < vision * 0.5 && Math.random() < 0.08 + ai.diff.dodge * 0.15) {
       ai.state = 'flee';
       const a = Math.atan2(bot.y - threat.y, bot.x - threat.x) + (Math.random() - 0.5) * 0.8;
       const fleeDist = 500;
