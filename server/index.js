@@ -75,7 +75,6 @@ wss.on('connection', (ws) => {
         const s = d > max ? max / d : 1;
         p.aim = { x: msg.aim.x * s, y: msg.aim.y * s };
       }
-      if (msg.dash) p.dashRequested = true;
       if (msg.turbo) game.requestTurbo(p);
       p.fireHeld = !!msg.fire;
       p.tentHeld = !!msg.tent;

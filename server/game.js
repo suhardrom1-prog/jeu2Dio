@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT, ESSENCE_FOOD, TENTACLE, TURBO } from '../shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, DIFFICULTIES, radiusFromMass, SHOT, ESSENCE_FOOD, TENTACLE, TURBO, VICTORY } from '../shared/constants.js';
 import { biomeAt, randomPointInBiome, randomSpawnPoint, biomeByArea, randomEssenceBiome } from './map.js';
 import * as P from './powers.js';
 import { BotManager } from './bots.js';
@@ -64,7 +64,7 @@ export class Game {
       x: spawn.x, y: spawn.y, vx: 0, vy: 0,
       mass: 60, hue: Math.floor(Math.random() * 360),
       aim: { x: spawn.x, y: spawn.y },
-      dashRequested: false, dashCd: 0, fireHeld: false, fireCd: 0,
+      fireHeld: false, fireCd: 0,
       tent: null, tentHeld: false, tentCd: 0,
       shieldCd: 0, poison: 0, alive: true, respawnAt: 0, unlockedGates: {},
       grazeAt: 0, spikesEvtAt: 0, venomEvtAt: 0,
@@ -106,7 +106,7 @@ export class Game {
   respawn(p) {
     const spawn = randomSpawnPoint();
     p.x = spawn.x; p.y = spawn.y; p.vx = 0; p.vy = 0;
-    p.mass = 60; p.alive = true; p.poison = 0; p.dashCd = 0; p.shieldCd = 0;
+    p.mass = 60; p.alive = true; p.poison = 0; p.shieldCd = 0;
     p.fireCd = 0; p.fireHeld = false;
     p.tent = null; p.tentHeld = false; p.tentCd = 0;
     p.turboUntil = 0; p.turboCd = 0;
@@ -159,7 +159,6 @@ export class Game {
     const organisms = [...this.players.values()].filter((p) => p.alive);
 
     for (const p of organisms) {
-      p.dashCd = Math.max(0, p.dashCd - dt);
       p.shieldCd = Math.max(0, p.shieldCd - dt);
       p.fireCd = Math.max(0, p.fireCd - dt);
       p.tentCd = Math.max(0, p.tentCd - dt);
@@ -182,8 +181,6 @@ export class Game {
         const k = 1 - Math.exp(-6 * dt);
         p.vx -= p.vx * k; p.vy -= p.vy * k;
       }
-
-      p.dashRequested = false;
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -238,7 +235,7 @@ export class Game {
           p.hintTent = true;
           this.pushEvent({ type: 'hint', id: p.id, key: 'tent' });
         }
-        if (!p.hintMax && p.peakMass >= MASS_CAP - 5) {
+        if (!p.hintMax && p.peakMass >= VICTORY.mass && p.kills >= VICTORY.kills) {
           p.hintMax = true;
           this.pushEvent({ type: 'hint', id: p.id, key: 'max' });
         }
@@ -716,7 +713,7 @@ export class Game {
         id: me.id, x: me.x, y: me.y, vx: me.vx, vy: me.vy,
         r: Math.round(radiusFromMass(me.mass) * 10) / 10,
         mass: Math.round(me.mass), hue: me.hue, alive: me.alive,
-        dashCd: me.dashCd, shieldCd: me.shieldCd, poison: Math.round(me.poison * 10) / 10,
+        shieldCd: me.shieldCd, poison: Math.round(me.poison * 10) / 10,
         turboCd: Math.max(0, Math.round(((me.turboCd || 0) - this.time) * 10) / 10),
         kills: me.kills, peak: Math.round(me.peakMass),
         survived: Math.round(me.alive ? this.time - me.joinedAt : me.survivedAt - me.joinedAt || 0),

@@ -27,7 +27,7 @@ ws.on('message', (raw) => {
 await new Promise((r) => ws.on('open', r));
 ws.send(JSON.stringify({ type: 'join', name: 'NetTest', difficulty: 'difficile' }));
 await new Promise((r) => setTimeout(r, 2500));
-ws.send(JSON.stringify({ type: 'input', aim: { x: 500, y: 300 }, dash: false }));
+ws.send(JSON.stringify({ type: 'input', aim: { x: 500, y: 300 } }));
 await new Promise((r) => setTimeout(r, 1500));
 const okInit = !!(init && init.id && init.world.radius);
 const okSnaps = snaps > 40;

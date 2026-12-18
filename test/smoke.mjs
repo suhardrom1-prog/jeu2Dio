@@ -131,10 +131,15 @@ game.tick(0.033);
 keys = game.events.slice(mark).filter((e) => e.type === 'hint' && e.id === hintP.id).map((e) => e.key);
 assert(keys.includes('tent'), 'tutoriel tentacule déclenché à 700+ de masse');
 mark = game.events.length;
-hintP.mass = 25000;
+hintP.mass = 9000;
 game.tick(0.033);
 keys = game.events.slice(mark).filter((e) => e.type === 'hint' && e.id === hintP.id).map((e) => e.key);
-assert(keys.includes('max'), 'message de fin déclenché à 25 000 de masse');
+assert(!keys.includes('max'), 'pas de message de fin sans élimination');
+mark = game.events.length;
+hintP.kills = 2;
+game.tick(0.033);
+keys = game.events.slice(mark).filter((e) => e.type === 'hint' && e.id === hintP.id).map((e) => e.key);
+assert(keys.includes('max'), 'message de fin à 8 500 de masse et 2 éliminations');
 
 const turboP = game.addPlayer('Turbo', null, false);
 turboP.powers.turbo = { count: 5, tier: 1, mods: [] };
