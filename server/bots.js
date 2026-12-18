@@ -28,7 +28,7 @@ export class BotManager {
   constructor(game) {
     this.game = game;
     this.difficulty = 'normal';
-    this.desired = 20;
+    this.desired = 25;
     this.trickleTimer = 0;
   }
 
@@ -180,9 +180,6 @@ export class BotManager {
           const t = (d / this.baseSpeed(bot)) * ai.diff.predict;
           bot.aim.x = prey.x + prey.vx * t;
           bot.aim.y = prey.y + prey.vy * t;
-          if (d < 380 && Math.random() < ai.diff.aggro) {
-            bot.dashRequested = true;
-          }
           if (d > 240 && d < 820 && bot.fireCd <= 0 && Math.random() < ai.diff.aggro * 0.6) {
             const ang = Math.atan2(prey.y - bot.y, prey.x - bot.x) + (Math.random() - 0.5) * 0.45;
             this.game.fireShot(bot, ang, {

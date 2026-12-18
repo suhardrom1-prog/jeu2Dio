@@ -21,7 +21,7 @@ let src = fs.readFileSync(mainPath, 'utf8').replace("'/shared/constants.js'", "'
 if (process.env.DBG_CLIENT) {
   src = src
     .replace('function setPaused(v) {', "function setPaused(v) { console.error('[setPaused]', v, JSON.stringify({ settings: !settingsOverlay.classList.contains('hidden'), pending: !!state.pending, tut: !!state.tutorial, playing: state.playing }));")
-    .replace('function sendInput(dt) {', "function sendInput(dt) { if (globalThis.__dbgInput) console.error('[sendInput]', JSON.stringify({ it: inputTimer, playing: state.playing, paused: state.paused, dash: dashQueued }));")
+    .replace('function sendInput(dt) {', "function sendInput(dt) { if (globalThis.__dbgInput) console.error('[sendInput]', JSON.stringify({ it: inputTimer, playing: state.playing, paused: state.paused, turbo: turboQueued }));")
 }
 fs.writeFileSync(mainPath, src);
 
@@ -198,7 +198,7 @@ const runFrames = (n, t) => {
 const POWERS_SNAP = ['aimant', 'turbo', 'epines', 'regen'].map((id) => ({ id, count: 0, tier: 0, mods: [] }));
 const youSnap = (over = {}) => ({
   id: 'me1', x: 0, y: 0, vx: 0, vy: 0, r: 30, mass: 500, hue: 200, alive: true,
-  dashCd: 0, shieldCd: 0, turboCd: 0, poison: 0, kills: 0, peak: 500, survived: 100,
+  shieldCd: 0, turboCd: 0, poison: 0, kills: 0, peak: 500, survived: 100,
   orbs: POWERS_SNAP, seed: 7, tent: null, ...over,
 });
 const meEntry = (over = {}) => ({
@@ -275,26 +275,26 @@ async function main() {
   const ws2 = wsInstances[wsInstances.length - 1];
   globalThis.__logSend = true;
   ws2.sent = [];
-  keydown('Space');
+  keydown('KeyT');
   t = runFrames(15, t);
-  assert(ws2.sent.some((m) => m.type === 'input' && m.dash), 'Espace déclenche le dash par défaut');
+  assert(ws2.sent.some((m) => m.type === 'input' && m.turbo), 'T déclenche le Turbo par défaut');
 
   const kbBox = byId('keybinds');
-  const dashBtn = kbBox.children.find((row) => row.children[0].textContent === 'Impulsion').children[1];
-  dashBtn.handlers.click.forEach((fn) => fn());
+  const turboBtn = kbBox.children.find((row) => row.children[0].textContent === 'Turbo').children[1];
+  turboBtn.handlers.click.forEach((fn) => fn());
   keydown('KeyL');
   const saved = JSON.parse(globalThis.localStorage.getItem('symbiose-keybinds'));
-  assert(saved.dash === 'KeyL', 'rebind du dash sur L mémorisé');
-  assert(saved.turbo === 'KeyT', 'turbo inchangé après rebind');
+  assert(saved.turbo === 'KeyL', 'rebind du Turbo sur L mémorisé');
+  assert(saved.tent === 'Mouse2', 'tentacule inchangée après rebind');
 
   ws2.sent = [];
   keydown('KeyL');
   t = runFrames(15, t);
-  assert(ws2.sent.some((m) => m.type === 'input' && m.dash), 'L déclenche désormais le dash');
+  assert(ws2.sent.some((m) => m.type === 'input' && m.turbo), 'L déclenche désormais le Turbo');
   ws2.sent = [];
-  keydown('Space');
+  keydown('KeyT');
   t = runFrames(15, t);
-  assert(!ws2.sent.some((m) => m.type === 'input' && m.dash), "Espace ne déclenche plus le dash après rebind");
+  assert(!ws2.sent.some((m) => m.type === 'input' && m.turbo), "T ne déclenche plus le Turbo après rebind");
 
   mousedown(2, byId('game'));
   ws2.sent = [];

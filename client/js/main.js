@@ -50,7 +50,6 @@ let myKillerName = null;
 let hudTimer = 0;
 let inputTimer = 0;
 let lastBiomeId = null;
-let dashQueued = false;
 let turboQueued = false;
 let firing = false;
 let tentHeld = false;
@@ -70,8 +69,8 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const KEYBIND_DEFAULTS = { shot: 'Mouse0', tent: 'Mouse2', dash: 'Space', turbo: 'KeyT' };
-const KEYBIND_LABELS = { shot: 'Tir de masse', tent: 'Tentacule', dash: 'Impulsion', turbo: 'Turbo' };
+const KEYBIND_DEFAULTS = { shot: 'Mouse0', tent: 'Mouse2', turbo: 'KeyT' };
+const KEYBIND_LABELS = { shot: 'Tir de masse', tent: 'Tentacule', turbo: 'Turbo' };
 let keybinds = (() => {
   try { return { ...KEYBIND_DEFAULTS, ...JSON.parse(localStorage.getItem('symbiose-keybinds') || '{}') }; }
   catch { return { ...KEYBIND_DEFAULTS }; }
@@ -134,7 +133,6 @@ addEventListener('mousedown', (e) => {
   const act = actionFor('Mouse' + e.button);
   if (act === 'shot') firing = true;
   else if (act === 'tent') tentHeld = true;
-  else if (act === 'dash') dashQueued = true;
   else if (act === 'turbo') turboQueued = true;
 });
 addEventListener('mouseup', (e) => {
@@ -152,8 +150,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   const act = actionFor(e.code);
-  if (act === 'dash') { dashQueued = true; e.preventDefault(); }
-  else if (act === 'turbo') turboQueued = true;
+  if (act === 'turbo') turboQueued = true;
   if (state.pending && (e.code === 'Digit1' || e.code === 'Digit2')) {
     const idx = e.code === 'Digit1' ? 0 : 1;
     const opt = state.pending.options[idx];
@@ -259,7 +256,6 @@ function onMessage(msg) {
   you.orbs = sy.orbs;
   you.hue = sy.hue;
   you.r = sy.r;
-  you.dashCd = sy.dashCd;
   you.shieldCd = sy.shieldCd;
   you.turboCd = sy.turboCd;
   you.poison = sy.poison;
@@ -552,7 +548,7 @@ const TUTORIAL_ART = {
     <circle cx="93" cy="48" r="6" fill="#fff"/>
     <path d="M82 30 L88 18 L96 28 L100 14 L106 28 L113 18 L119 30 Z" fill="#ffd76b"/>
     <path d="M136 26 l4 8 8 1 -6 6 2 8 -8-4 -8 4 2-8 -6-6 8-1 Z" fill="#ffe9a8"/>
-    <text x="100" y="92" fill="#8a93b8" font-size="11" text-anchor="middle">25 000 🧬 — record absolu</text>
+    <text x="100" y="92" fill="#8a93b8" font-size="11" text-anchor="middle">8 500 🧬 + 2 éliminations — record absolu</text>
   </svg>`,
 };
 
@@ -568,8 +564,8 @@ const TUTORIALS = {
     again: false,
   },
   max: {
-    title: '👑 Bactérie la plus puissante !',
-    text: 'Tu as atteint 25 000 🧬 : tu es devenu l\'organisme le plus redoutable de la boîte de Pétri. Tu as accompli ton devoir… La suite t\'appartient : recommence l\'aventure ou retourne au menu, champion. 🧬',
+    title: '👑 Organisme le plus puissant !',
+    text: 'Tu as atteint 8 500 🧬 et remporté 2 éliminations : tu es devenu l\'organisme le plus puissant de la boîte de Pétri. Tu as accompli ton devoir… La suite t\'appartient : recommence l\'aventure ou retourne au menu, champion. 🧬',
     again: true,
   },
 };
@@ -743,8 +739,7 @@ function sendInput(dt) {
     state.tentHintAt = performance.now();
     effects.text(you.x, you.y - you.r - 24, `🐙 Tentacule : ${TENTACLE.unlockMass} 🧬 requis`, '#8a8f99', 15);
   }
-  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, dash: dashQueued, turbo: turboQueued, fire: firing, tent: tentHeld });
-  dashQueued = false;
+  net.send({ type: 'input', aim: { x: Math.round(myAim.x), y: Math.round(myAim.y) }, turbo: turboQueued, fire: firing, tent: tentHeld });
   turboQueued = false;
 }
 
