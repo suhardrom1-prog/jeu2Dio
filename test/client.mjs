@@ -22,7 +22,6 @@ if (process.env.DBG_CLIENT) {
   src = src
     .replace('function setPaused(v) {', "function setPaused(v) { console.error('[setPaused]', v, JSON.stringify({ settings: !settingsOverlay.classList.contains('hidden'), pending: !!state.pending, tut: !!state.tutorial, playing: state.playing }));")
     .replace('function sendInput(dt) {', "function sendInput(dt) { if (globalThis.__dbgInput) console.error('[sendInput]', JSON.stringify({ it: inputTimer, playing: state.playing, paused: state.paused, dash: dashQueued }));")
-    .replace('function sendInput(dt) {', "function sendInput(dt) { if (globalThis.__dbgInput) console.error('[sendInput]', JSON.stringify({ it: inputTimer, playing: state.playing, paused: state.paused, dash: dashQueued }));");
 }
 fs.writeFileSync(mainPath, src);
 
@@ -280,7 +279,6 @@ async function main() {
   t = runFrames(15, t);
   assert(ws2.sent.some((m) => m.type === 'input' && m.dash), 'Espace déclenche le dash par défaut');
 
-  byId('settings').handlers === undefined;
   const kbBox = byId('keybinds');
   const dashBtn = kbBox.children.find((row) => row.children[0].textContent === 'Impulsion').children[1];
   dashBtn.handlers.click.forEach((fn) => fn());
