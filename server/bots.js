@@ -4,6 +4,16 @@ import * as P from './powers.js';
 
 const BOT_NAMES = ['Myxo', 'Zwap', 'Kloro', 'Blorp', 'Nibbla', 'Gloop', 'Vex', 'Munchy', 'Spor', 'Wiggle', 'Ooze', 'Fungo', 'Slurp', 'Plank', 'Mitzy', 'Bubule', 'Krill', 'Amo', 'Nova', 'Pyxo', 'Glout', 'Zubi', 'Vorax', 'Cili'];
 
+const BOSS = {
+  name: 'LÉVIATHAN',
+  mass: 6000,
+  cap: 9000,
+  hue: 355,
+  firstAt: 20,
+  respawnDelay: 60,
+  diff: { label: 'Boss', react: 0.35, aggro: 1, predict: 0.9, dodge: 0.15, scale: 1.5 },
+};
+
 
 
 function accessibleHome(bot) {
@@ -30,6 +40,7 @@ export class BotManager {
     this.difficulty = 'normal';
     this.desired = 25;
     this.trickleTimer = 0;
+    this.bossNextAt = BOSS.firstAt;
   }
 
   register(bot) {
@@ -85,9 +96,49 @@ export class BotManager {
     return best;
   }
 
+  spawnBoss() {
+    const boss = this.game.addPlayer(BOSS.name, null, true);
+    boss.isBoss = true;
+    boss.hue = BOSS.hue;
+    this.register(boss);
+    boss.ai.homeBiome = BIOMES[BIOMES.length - 1];
+    boss.ai.power = null;
+    boss.ai.diff = BOSS.diff;
+    this.placeInHome(boss);
+    boss.mass = BOSS.mass;
+    boss.peakMass = BOSS.mass;
+    return boss;
+  }
+
+  ensureBoss() {
+    let boss = null;
+    for (const p of this.game.players.values()) {
+      if (p.isBoss) { boss = p; break; }
+    }
+    if (boss) {
+      if (!boss.alive) {
+        if (this.game.time >= boss.respawnAt + (BOSS.respawnDelay - 25)) {
+          this.game.respawn(boss);
+          this.register(boss);
+          boss.ai.homeBiome = BIOMES[BIOMES.length - 1];
+          boss.ai.power = null;
+          boss.ai.diff = BOSS.diff;
+          this.placeInHome(boss);
+          boss.mass = BOSS.mass;
+          boss.peakMass = BOSS.mass;
+        }
+      } else if (boss.mass > BOSS.cap) {
+        boss.mass = BOSS.cap;
+      }
+      return;
+    }
+    if (this.game.time >= this.bossNextAt) this.spawnBoss();
+  }
+
   maintain() {
-    const alive = [...this.game.players.values()].filter((p) => p.isBot && p.alive);
-    const dead = [...this.game.players.values()].filter((p) => p.isBot && !p.alive);
+    this.ensureBoss();
+    const alive = [...this.game.players.values()].filter((p) => p.isBot && !p.isBoss && p.alive);
+    const dead = [...this.game.players.values()].filter((p) => p.isBot && !p.isBoss && !p.alive);
     for (const bot of dead) {
       if (this.game.time >= bot.respawnAt && alive.length + dead.length <= this.desired) {
         const kept = Object.fromEntries(
@@ -143,7 +194,7 @@ export class BotManager {
     if (this.trickleTimer <= 0) {
       this.trickleTimer = 0.8;
       for (const bot of game.players.values()) {
-        if (!bot.isBot || !bot.alive || !bot.ai) continue;
+        if (!bot.isBot || !bot.alive || !bot.ai || bot.isBoss) continue;
         const refMass = human ? human.mass : 300;
         const targetMass = refMass * (0.45 + 0.3 * bot.ai.diff.scale) * (0.7 + Math.random() * 0.6);
         const minZone = Math.max(60, BIOME_GATES[bot.ai.homeBiome.id] || 0);
