@@ -247,7 +247,7 @@ function onMessage(msg) {
 
   const sy = msg.you;
   if (!state.you) {
-    state.you = { ...sy, x: sy.x, y: sy.y, tx: sy.x, ty: sy.y, eye: 0, seed: sy.seed };
+    state.you = { ...sy, x: sy.x, y: sy.y, tx: sy.x, ty: sy.y, eye: 0, seed: sy.seed, corrX: 0, corrY: 0 };
     cam.x = sy.x; cam.y = sy.y;
   }
   const you = state.you;
@@ -268,11 +268,12 @@ function onMessage(msg) {
   if (d > 160) {
     you.x = sy.x; you.y = sy.y;
     you.vx = sy.vx; you.vy = sy.vy;
+    you.corrX = 0; you.corrY = 0;
   } else {
-    you.x += (sy.x - you.x) * 0.3;
-    you.y += (sy.y - you.y) * 0.3;
     you.vx = you.vx * 0.7 + sy.vx * 0.3;
     you.vy = you.vy * 0.7 + sy.vy * 0.3;
+    you.corrX = Math.max(-150, Math.min(150, (you.corrX || 0) + (sy.x - you.x)));
+    you.corrY = Math.max(-150, Math.min(150, (you.corrY || 0) + (sy.y - you.y)));
   }
 
   state.players.clear();
@@ -491,7 +492,10 @@ function handleEvent(ev) {
         effects.ring(ev.x, ev.y, '#b06bff', 110, 0.4, 4);
         sfx.dash();
       }
-      if (ev.id === state.youId) {
+      if (ev.id === state.youId && state.you) {
+        const orb = (state.you.orbs || []).find((o) => o.id === 'turbo');
+        const tier = (orb && orb.tier) || 0;
+        state.you.turboPredUntil = animT + TURBO.dur + TURBO.durPerTier * tier;
         effects.text(ev.x, ev.y - 50, '⚡ TURBO !', '#b06bff', 20);
       }
       break;
@@ -655,7 +659,12 @@ function updatePrediction(dt) {
   if (!you || !you.alive || !state.playing) return;
 
   const r = you.r;
-  const base = 235 * Math.pow(18 / r, 0.18);
+  let turboMult = 1;
+  if (you.turboPredUntil && animT < you.turboPredUntil) {
+    const orb = (you.orbs || []).find((o) => o.id === 'turbo');
+    turboMult = TURBO.baseMult + TURBO.speedMult * ((orb && orb.tier) || 0);
+  }
+  const base = 235 * Math.pow(18 / r, 0.18) * turboMult;
   let dx = myAim.x - you.x, dy = myAim.y - you.y;
   const d = Math.hypot(dx, dy);
   if (d > 4) {
@@ -669,6 +678,13 @@ function updatePrediction(dt) {
   }
   you.x += you.vx * dt;
   you.y += you.vy * dt;
+
+  const kc = Math.min(1, dt * 8);
+  const corrX = you.corrX || 0, corrY = you.corrY || 0;
+  const stepX = corrX * kc, stepY = corrY * kc;
+  you.x += stepX; you.y += stepY;
+  you.corrX = corrX - stepX; you.corrY = corrY - stepY;
+
   const dist = Math.hypot(you.x, you.y);
   const maxDist = WORLD.radius - r * 0.5;
   if (dist > maxDist) {
