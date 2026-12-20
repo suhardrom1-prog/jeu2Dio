@@ -25,7 +25,8 @@ function tone({ type = 'sine', from = 440, to = null, dur = 0.2, vol = 0.3, dela
   if (to) osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), t0 + dur);
   g.gain.setValueAtTime(vol, t0);
   g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-  osc.connect(g).connect(master);
+  osc.connect(g);
+  g.connect(master);
   osc.start(t0);
   osc.stop(t0 + dur + 0.02);
 }
