@@ -247,7 +247,7 @@ function onMessage(msg) {
 
   const sy = msg.you;
   if (!state.you) {
-    state.you = { ...sy, x: sy.x, y: sy.y, tx: sy.x, ty: sy.y, eye: 0, seed: sy.seed, corrX: 0, corrY: 0 };
+    state.you = { ...sy, x: sy.x, y: sy.y, tx: sy.x, ty: sy.y, eye: 0, seed: sy.seed };
     cam.x = sy.x; cam.y = sy.y;
   }
   const you = state.you;
@@ -265,15 +265,15 @@ function onMessage(msg) {
   state.peakMass = Math.max(state.peakMass, sy.mass);
 
   const d = Math.hypot(sy.x - you.x, sy.y - you.y);
+  you.sx = sy.x; you.sy = sy.y;
+  you.svx = sy.vx; you.svy = sy.vy;
+  you.st = performance.now();
   if (d > 160) {
     you.x = sy.x; you.y = sy.y;
     you.vx = sy.vx; you.vy = sy.vy;
-    you.corrX = 0; you.corrY = 0;
   } else {
     you.vx = you.vx * 0.7 + sy.vx * 0.3;
     you.vy = you.vy * 0.7 + sy.vy * 0.3;
-    you.corrX = Math.max(-150, Math.min(150, (you.corrX || 0) + (sy.x - you.x)));
-    you.corrY = Math.max(-150, Math.min(150, (you.corrY || 0) + (sy.y - you.y)));
   }
 
   state.players.clear();
@@ -664,7 +664,7 @@ function updatePrediction(dt) {
     const orb = (you.orbs || []).find((o) => o.id === 'turbo');
     turboMult = TURBO.baseMult + TURBO.speedMult * ((orb && orb.tier) || 0);
   }
-  const base = 235 * Math.pow(18 / r, 0.18) * turboMult;
+  const base = 190 * Math.pow(18 / r, 0.18) * turboMult;
   let dx = myAim.x - you.x, dy = myAim.y - you.y;
   const d = Math.hypot(dx, dy);
   if (d > 4) {
@@ -679,11 +679,14 @@ function updatePrediction(dt) {
   you.x += you.vx * dt;
   you.y += you.vy * dt;
 
-  const kc = Math.min(1, dt * 8);
-  const corrX = you.corrX || 0, corrY = you.corrY || 0;
-  const stepX = corrX * kc, stepY = corrY * kc;
-  you.x += stepX; you.y += stepY;
-  you.corrX = corrX - stepX; you.corrY = corrY - stepY;
+  if (you.sx !== undefined) {
+    const age = Math.min(0.2, (performance.now() - (you.st || 0)) / 1000);
+    const tx = you.sx + (you.svx || 0) * age;
+    const ty = you.sy + (you.svy || 0) * age;
+    const k = Math.min(1, dt * 10);
+    you.x += (tx - you.x) * k;
+    you.y += (ty - you.y) * k;
+  }
 
   const dist = Math.hypot(you.x, you.y);
   const maxDist = WORLD.radius - r * 0.5;
