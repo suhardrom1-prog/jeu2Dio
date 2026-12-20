@@ -141,6 +141,12 @@ game.tick(0.033);
 keys = game.events.slice(mark).filter((e) => e.type === 'hint' && e.id === hintP.id).map((e) => e.key);
 assert(keys.includes('max'), 'message de fin à 8 500 de masse et 2 éliminations');
 
+const restarter = game.addPlayer('Restart', null, false);
+restarter.mass = 9000; restarter.kills = 2; restarter.hintMax = true;
+game.respawn(restarter);
+assert(restarter.mass === 60 && restarter.kills === 0 && restarter.peakMass === 60, 'restart remet la partie à zéro même joueur vivant');
+assert(restarter.hintMax === false, 'restart réarme le message de fin');
+
 const turboP = game.addPlayer('Turbo', null, false);
 turboP.powers.turbo = { count: 5, tier: 1, mods: [] };
 const baseSpd = game.baseSpeed(turboP);
