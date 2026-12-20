@@ -47,6 +47,11 @@ export const sfx = {
     tone({ type: 'sine', from: 160, to: 36, dur: 0.5, vol: 0.5 });
     tone({ type: 'sawtooth', from: 90, to: 28, dur: 0.45, vol: 0.25 });
   },
+  crunch() {
+    tone({ type: 'square', from: 120, to: 45, dur: 0.22, vol: 0.3 });
+    tone({ type: 'sawtooth', from: 65, to: 22, dur: 0.4, vol: 0.32, delay: 0.03 });
+    tone({ type: 'triangle', from: 300, to: 80, dur: 0.12, vol: 0.2, delay: 0.06 });
+  },
   dash() {
     tone({ type: 'sawtooth', from: 200, to: 900, dur: 0.16, vol: 0.1 });
   },

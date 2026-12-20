@@ -147,6 +147,27 @@ game.respawn(restarter);
 assert(restarter.mass === 60 && restarter.kills === 0 && restarter.peakMass === 60, 'restart remet la partie à zéro même joueur vivant');
 assert(restarter.hintMax === false, 'restart réarme le message de fin');
 
+game.botManager.bossNextAt = 0;
+game.tick(0.033);
+const boss = [...game.players.values()].find((p) => p.isBoss);
+assert(boss && boss.alive, 'boss des Courants apparaît');
+assert(boss.mass >= 6000, 'boss a 6 000+ de masse');
+assert(boss.ai.homeBiome.id === 'courants', 'boss domicilié dans les Courants');
+const chasseur = game.addPlayer('Chasseur', null, false);
+chasseur.mass = 4000;
+chasseur.x = boss.x + 150;
+chasseur.y = boss.y;
+boss.ai.decideTimer = 0;
+game.tick(0.033);
+assert(boss.ai.state === 'hunt' && boss.ai.targetId === chasseur.id, 'boss chasse le joueur entré dans les Courants');
+game.tick(0.5);
+assert(Math.hypot(boss.x, boss.y) > WORLD.radius * 0.7, 'boss reste dans les zones externes');
+boss.mass = 55;
+game.finalizeKill(chasseur, boss);
+assert(!boss.alive, 'boss peut être absorbé');
+game.tick(1);
+assert(![...game.players.values()].some((p) => p.isBoss && p.alive), 'boss ne revient pas tout de suite après sa mort');
+
 const turboP = game.addPlayer('Turbo', null, false);
 turboP.powers.turbo = { count: 5, tier: 1, mods: [] };
 const baseSpd = game.baseSpeed(turboP);

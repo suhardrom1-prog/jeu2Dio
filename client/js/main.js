@@ -17,6 +17,7 @@ const tutorialOverlay = document.getElementById('tutorial');
 const tutorialTitle = document.getElementById('tutorial-title');
 const tutorialText = document.getElementById('tutorial-text');
 const tutorialOk = document.getElementById('tutorial-ok');
+const tutorialContinue = document.getElementById('tutorial-continue');
 const tutorialAgain = document.getElementById('tutorial-again');
 const tutorialMenu = document.getElementById('tutorial-menu');
 
@@ -324,9 +325,11 @@ function handleEvent(ev) {
       effects.ring(ev.x, ev.y, '#ffd76b', kr * 6, 0.9, 3);
       if (ev.killerId === state.youId) {
         effects.slowmo(0.24);
-        effects.addShake(18);
-        effects.doFlash('#ffffff', 0.2);
+        effects.addShake(Math.min(30, 14 + kr * 0.25));
+        effects.doFlash('#ffffff', 0.28);
+        effects.ring(ev.x, ev.y, '#ffffff', kr * 7, 0.5, 6);
         sfx.boom();
+        sfx.crunch();
         effects.text(ev.x, ev.y - kr, '☠ ABSORBÉ !', '#ffd76b', 24);
         effects.text(ev.x, ev.y - kr - 34, `+${ev.loot || 0} 🧬 à absorber`, '#ffe9a8', 17);
         showKillFeed(ev.victimName, ev.mass);
@@ -582,6 +585,7 @@ function showTutorial(key) {
   document.getElementById('tutorial-art').innerHTML = TUTORIAL_ART[key] || '';
   tutorialText.textContent = def.text;
   tutorialOk.classList.toggle('hidden', def.again);
+  tutorialContinue.classList.toggle('hidden', key !== 'max');
   tutorialAgain.classList.toggle('hidden', !def.again);
   tutorialMenu.classList.toggle('hidden', !def.again);
   tutorialOverlay.classList.remove('hidden');
@@ -596,6 +600,7 @@ function closeTutorial() {
 }
 
 tutorialOk.addEventListener('click', closeTutorial);
+tutorialContinue.addEventListener('click', closeTutorial);
 tutorialAgain.addEventListener('click', () => {
   closeTutorial();
   net.send({ type: 'restart' });
