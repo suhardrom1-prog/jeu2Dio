@@ -301,6 +301,28 @@ async function main() {
   t = runFrames(15, t);
   assert(ws2.sent.some((m) => m.type === 'input' && m.tent), 'clic droit lance la tentacule par défaut');
 
+  feed(snap({ you: youSnap({ mass: 1200, kills: 1, peak: 1200 }) }));
+  t = runFrames(30, t);
+  const missions = JSON.parse(globalThis.localStorage.getItem('symbiose-missions'));
+  assert(missions.done.mass1000 && missions.done.kill1, 'missions validées automatiquement (1 000 🧬 + 1 kill)');
+  assert(byId('menu-missions').innerHTML.includes('✅'), 'missions cochées dans le menu');
+
+  feed(snap({ events: [{ type: 'hint', id: 'me1', key: 'max' }] }));
+  t = runFrames(5, t);
+  const recs = JSON.parse(globalThis.localStorage.getItem('symbiose-records'));
+  assert(recs.wins === 1 && recs.games === 1, 'victoire comptée dans les records');
+  assert(byId('tutorial-stats').innerHTML.includes('Zone max'), 'résumé enrichi affiché à la victoire');
+  assert(!byId('tutorial-continue').classList.contains('hidden'), 'bouton mode infini visible à la victoire');
+  byId('tutorial-continue').handlers.click.forEach((fn) => fn());
+  t = runFrames(5, t);
+  assert(byId('tutorial').classList.contains('hidden'), 'mode infini : le jeu continue après « Continuer »');
+
+  feed(snap({ you: youSnap({ alive: false, kills: 2, mass: 900, survived: 95 }) }));
+  t = runFrames(30, t);
+  assert(byId('death-stats').innerHTML.includes('Plus grosse proie'), 'résumé enrichi affiché à la mort');
+  const recs2 = JSON.parse(globalThis.localStorage.getItem('symbiose-records'));
+  assert(recs2.games === 2 && recs2.bestKills === 2, 'records mis à jour à la mort');
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('\n🖥️ Tous les tests client passent.');
   process.exit(0);

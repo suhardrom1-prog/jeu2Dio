@@ -1,4 +1,4 @@
-import { WORLD, BIOMES, POWERS, TIERS, tierFromCount, SHOT, TENTACLE, TURBO } from '/shared/constants.js';
+import { WORLD, BIOMES, BIOME_GATES, POWERS, TIERS, tierFromCount, SHOT, TENTACLE, TURBO } from '/shared/constants.js';
 import { Net } from './net.js';
 import { Effects } from './effects.js';
 import { sfx } from './audio.js';
@@ -20,6 +20,128 @@ const tutorialOk = document.getElementById('tutorial-ok');
 const tutorialContinue = document.getElementById('tutorial-continue');
 const tutorialAgain = document.getElementById('tutorial-again');
 const tutorialMenu = document.getElementById('tutorial-menu');
+
+const RECORDS_KEY = 'symbiose-records';
+const MISSIONS_KEY = 'symbiose-missions';
+const MISSIONS = [
+  { id: 'kill1', label: 'Absorbe un organisme' },
+  { id: 'mass1000', label: 'Atteins 1 000 🧬' },
+  { id: 'glacier', label: 'Atteins le Glacier' },
+  { id: 'win', label: 'Deviens l\'organisme le plus puissant' },
+];
+
+function loadStore(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+}
+function saveStore(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
+function zoneNameFor(mass) {
+  let name = BIOMES[0].name;
+  for (const b of BIOMES) {
+    const g = BIOME_GATES[b.id];
+    if (g && mass >= g) name = b.name;
+  }
+  return name;
+}
+
+function completeMission(id) {
+  const store = loadStore(MISSIONS_KEY);
+  store.done = store.done || {};
+  if (store.done[id]) return;
+  store.done[id] = true;
+  saveStore(MISSIONS_KEY, store);
+  const def = MISSIONS.find((m) => m.id === id);
+  const you = state.you;
+  if (you) {
+    effects.text(you.x, you.y - you.r - 60, `🎯 Mission : ${def ? def.label : id}`, '#7dffb0', 17);
+    sfx.chime();
+  }
+  renderMenuMeta();
+}
+
+function checkMissions() {
+  const you = state.you;
+  if (!you || !state.playing) return;
+  if ((you.kills || 0) >= 1) completeMission('kill1');
+  if (you.mass >= 1000) completeMission('mass1000');
+  if (Math.max(state.peakMass || 0, you.peak || 0) >= BIOME_GATES.glacier) completeMission('glacier');
+}
+
+function fmtSurvived(s) {
+  const m = Math.floor((s || 0) / 60);
+  const sec = Math.floor((s || 0) % 60);
+  return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+}
+
+function updateEndRecords(victory) {
+  const you = state.you;
+  if (!you) return {};
+  const store = loadStore(RECORDS_KEY);
+  const before = { ...store };
+  const mass = Math.round(Math.max(state.peakMass || 0, you.mass || 0));
+  const kills = you.kills || 0;
+  const survived = Math.round(you.survived || 0);
+  store.games = (store.games || 0) + 1;
+  store.bestMass = Math.max(store.bestMass || 0, mass);
+  store.bestKills = Math.max(store.bestKills || 0, kills);
+  store.bestSurvived = Math.max(store.bestSurvived || 0, survived);
+  if (victory) {
+    store.wins = (store.wins || 0) + 1;
+    completeMission('win');
+  }
+  saveStore(RECORDS_KEY, store);
+  renderMenuMeta();
+  const news = [];
+  if (mass > (before.bestMass || 0) && (before.games || 0) > 0) news.push('🆕 Record de masse !');
+  if (kills > (before.bestKills || 0) && (before.games || 0) > 0) news.push('🆕 Record de kills !');
+  if (survived > (before.bestSurvived || 0) && (before.games || 0) > 0) news.push('🆕 Record de survie !');
+  if (victory && !(before.wins > 0)) news.push('👑 Première victoire !');
+  return { news, mass, kills, survived };
+}
+
+function buildSummaryHtml(victory) {
+  const stats = updateEndRecords(victory);
+  const rank = state.rank ? (state.rank === 1 ? '1ᵉʳ' : `${state.rank}ᵉ`) : '—';
+  const prey = state.biggestPrey
+    ? `${escapeHtml(state.biggestPreyName || 'Organisme')} (${state.biggestPrey} 🧬)`
+    : '—';
+  const newsHtml = stats.news.length
+    ? `<div class="rec-news">${stats.news.join('<br>')}</div>`
+    : '';
+  return `<div class="sum-grid">` +
+    `<span>Zone max atteinte</span><b>${zoneNameFor(stats.mass)}</b>` +
+    `<span>Rang final</span><b>${rank}</b>` +
+    `<span>Plus grosse proie</span><b>${prey}</b>` +
+    `<span>Masse max</span><b>${stats.mass} 🧬</b>` +
+    `<span>Organismes absorbés</span><b>${stats.kills}</b>` +
+    `<span>Temps de survie</span><b>${fmtSurvived(stats.survived)}</b>` +
+    `</div>${newsHtml}`;
+}
+
+function renderMenuMeta() {
+  const recEl = document.getElementById('menu-records');
+  const misEl = document.getElementById('menu-missions');
+  if (!recEl || !misEl) return;
+  const r = loadStore(RECORDS_KEY);
+  if (r.games) {
+    recEl.classList.remove('hidden');
+    recEl.innerHTML = `<div class="meta-title">🏆 Records</div><div class="sum-grid">` +
+      `<span>Masse max</span><b>${r.bestMass || 0} 🧬</b>` +
+      `<span>Kills max</span><b>${r.bestKills || 0}</b>` +
+      `<span>Survie max</span><b>${fmtSurvived(r.bestSurvived)}</b>` +
+      `<span>Victoires</span><b>${r.wins || 0}</b>` +
+      `<span>Parties</span><b>${r.games}</b></div>`;
+  } else {
+    recEl.classList.add('hidden');
+  }
+  const done = (loadStore(MISSIONS_KEY).done) || {};
+  const count = MISSIONS.filter((m) => done[m.id]).length;
+  misEl.classList.remove('hidden');
+  misEl.innerHTML = `<div class="meta-title">🎯 Missions (${count}/${MISSIONS.length})</div>` +
+    MISSIONS.map((m) => `<div class="mission${done[m.id] ? ' done' : ''}">${done[m.id] ? '✅' : '⬜'} ${m.label}</div>`).join('');
+}
 
 const state = {
   youId: null,
@@ -238,6 +360,10 @@ function onMessage(msg) {
     state.youId = msg.id;
     state.playing = true;
     state.deathShown = false;
+    state.biggestPrey = 0;
+    state.biggestPreyName = null;
+    state.rank = null;
+    state.peakMass = 0;
     closeTutorial();
     menu.classList.add('hidden');
     hud.classList.remove('hidden');
@@ -297,6 +423,8 @@ function onMessage(msg) {
   state.corpses = new Map((msg.corpses || []).map((c) => [c.id, c]));
   state.shots = msg.shots || [];
   state.leaderboard = msg.leaderboard;
+  const li = (msg.leaderboard || []).findIndex((row) => row.id === state.youId);
+  state.rank = li >= 0 ? li + 1 : null;
 
   for (const ev of msg.events) handleEvent(ev);
   handlePending(msg.pending);
@@ -324,6 +452,10 @@ function handleEvent(ev) {
       effects.ring(ev.x, ev.y, `hsl(${ev.hue},85%,72%)`, kr * 4, 0.7, 5);
       effects.ring(ev.x, ev.y, '#ffd76b', kr * 6, 0.9, 3);
       if (ev.killerId === state.youId) {
+        if ((ev.mass || 0) > (state.biggestPrey || 0)) {
+          state.biggestPrey = ev.mass;
+          state.biggestPreyName = ev.victimName;
+        }
         effects.slowmo(0.24);
         effects.addShake(Math.min(30, 14 + kr * 0.25));
         effects.doFlash('#ffffff', 0.28);
@@ -589,7 +721,12 @@ function showTutorial(key) {
   tutorialAgain.classList.toggle('hidden', !def.again);
   tutorialMenu.classList.toggle('hidden', !def.again);
   tutorialOverlay.classList.remove('hidden');
-  if (key === 'max') sfx.tier();
+  if (key === 'max') {
+    document.getElementById('tutorial-stats').innerHTML = buildSummaryHtml(true);
+    sfx.tier();
+  } else {
+    document.getElementById('tutorial-stats').innerHTML = '';
+  }
   syncPause();
 }
 
@@ -607,6 +744,7 @@ tutorialAgain.addEventListener('click', () => {
 });
 tutorialMenu.addEventListener('click', () => location.reload());
 renderKeybinds();
+renderMenuMeta();
 
 function handlePending(pending) {
   state.pending = pending;
@@ -650,12 +788,7 @@ function showDeath() {
   document.getElementById('death-info').textContent = myKillerName
     ? `Absorbé par ${myKillerName}`
     : 'Ton organisme a disparu dans la boîte de Pétri…';
-  const mins = Math.floor((you.survived || 0) / 60);
-  const secs = Math.floor((you.survived || 0) % 60);
-  document.getElementById('death-stats').innerHTML =
-    `Masse max : <b>${Math.round(state.peakMass)}</b><br>` +
-    `Organismes absorbés : <b>${you.kills || 0}</b><br>` +
-    `Temps de survie : <b>${mins}m ${secs}s</b>`;
+  document.getElementById('death-stats').innerHTML = buildSummaryHtml(false);
   deathOverlay.classList.remove('hidden');
 }
 
@@ -773,6 +906,7 @@ function updateHud(dt) {
   hudTimer = 0.2;
   const you = state.you;
   if (!you) return;
+  checkMissions();
 
   document.getElementById('mass-value').textContent = Math.round(you.mass);
 
