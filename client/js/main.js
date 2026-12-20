@@ -594,7 +594,7 @@ function closeTutorial() {
 tutorialOk.addEventListener('click', closeTutorial);
 tutorialAgain.addEventListener('click', () => {
   closeTutorial();
-  net.send({ type: 'respawn' });
+  net.send({ type: 'restart' });
 });
 tutorialMenu.addEventListener('click', () => location.reload());
 renderKeybinds();

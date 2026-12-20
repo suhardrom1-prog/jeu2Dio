@@ -4,6 +4,9 @@ import { mulberry32 } from './effects.js';
 let decor = null;
 let GFX = 'normal';
 const shotTrails = new Map();
+const GATE_RINGS = Object.entries(BIOME_GATES)
+  .map(([bid, gate]) => ({ gate, b: BIOMES.find((x) => x.id === bid) }))
+  .filter((g) => g.b);
 
 export function setGfx(g) {
   GFX = g === 'perf' || g === 'ultra' ? g : 'normal';
@@ -92,9 +95,8 @@ function drawBackground(ctx, cam, zoom, t, youMass = 0) {
     drawDecor(ctx, d, t, zoom);
   }
 
-  for (const [bid, gate] of Object.entries(BIOME_GATES)) {
-    const b = BIOMES.find((x) => x.id === bid);
-    if (!b || b.inner === 0) continue;
+  for (const { gate, b } of GATE_RINGS) {
+    if (b.inner === 0) continue;
     const rr = b.inner * WORLD.radius;
     const locked = youMass < gate;
     ctx.beginPath();
@@ -456,7 +458,11 @@ export function drawWorld(ctx, state, cam, effects, t) {
   ctx.scale(zoom, zoom);
   ctx.translate(-cam.x, -cam.y);
 
+  const viewL = cam.x - w / 2 / zoom - 80, viewR = cam.x + w / 2 / zoom + 80;
+  const viewT = cam.y - h / 2 / zoom - 80, viewB = cam.y + h / 2 / zoom + 80;
+
   for (const c of state.corpses.values()) {
+    if (c.x < viewL - c.r || c.x > viewR + c.r || c.y < viewT - c.r || c.y > viewB + c.r) continue;
     const wob = Math.sin(t * 1.6 + c.id) * 0.03;
     ctx.save();
     ctx.translate(c.x, c.y);
@@ -499,6 +505,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
   }
 
   for (const f of state.food.values()) {
+    if (f.x < viewL || f.x > viewR || f.y < viewT || f.y > viewB) continue;
     const bob = Math.sin(t * 2 + f.id % 10) * 2;
     ctx.beginPath();
     ctx.arc(f.x, f.y + bob, f.r, 0, Math.PI * 2);
@@ -514,6 +521,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
   }
 
   for (const e of state.essences.values()) {
+    if (e.x < viewL - 20 || e.x > viewR + 20 || e.y < viewT - 20 || e.y > viewB + 20) continue;
     const def = POWERS[e.power];
     if (!def) continue;
     const bob = Math.sin(t * 2.2 + e.id % 7) * 4;
@@ -598,6 +606,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
   const seenShots = new Set();
   for (const s of state.shots || []) {
     seenShots.add(s.id);
+    if (s.x < viewL - 40 || s.x > viewR + 40 || s.y < viewT - 40 || s.y > viewB + 40) continue;
     let trail = shotTrails.get(s.id);
     if (!trail) { trail = []; shotTrails.set(s.id, trail); }
     trail.push({ x: s.x, y: s.y });
@@ -634,6 +643,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
   const list = [...state.players.values()].sort((a, b) => a.r - b.r);
   for (const p of list) {
     if (p.far || !p.tent) continue;
+    if (p.x < viewL - (p.r || 40) || p.x > viewR + (p.r || 40) || p.y < viewT - (p.r || 40) || p.y > viewB + (p.r || 40)) continue;
     let tx = p.tent.tx, ty = p.tent.ty;
     if (p.tent.tgt !== undefined) {
       const tgt = state.players.get(p.tent.tgt);
@@ -643,6 +653,7 @@ export function drawWorld(ctx, state, cam, effects, t) {
   }
   for (const p of list) {
     if (p.far) continue;
+    if (p.id !== state.youId && (p.x < viewL - (p.r || 40) || p.x > viewR + (p.r || 40) || p.y < viewT - (p.r || 40) || p.y > viewB + (p.r || 40))) continue;
     drawOrganism(ctx, p, t, zoom, p.id === state.youId, state.you ? state.you.mass : 0);
   }
 
@@ -768,9 +779,7 @@ export function drawMinimap(ctx, state) {
   ctx.strokeStyle = 'rgba(140,160,255,0.6)';
   ctx.stroke();
 
-  for (const [bid, gate] of Object.entries(BIOME_GATES)) {
-    const b = BIOMES.find((x) => x.id === bid);
-    if (!b) continue;
+  for (const { gate, b } of GATE_RINGS) {
     const rr = b.inner * WORLD.radius * scale;
     ctx.setLineDash([2, 2]);
     ctx.beginPath();
